@@ -1,1 +1,3442 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
+  <title>Süper Lig Top Sektirme v2.6 • 10 Stadyum</title>
+  <style>
+    :root {
+      --bg-dark: #050a14;
+      --panel-bg: rgba(11, 19, 34, 0.86);
+      --panel-border: rgba(56, 189, 248, 0.28);
+      --accent: #38bdf8;
+      --gold: #facc15;
+      --emerald: #10b981;
+      --danger: #f43f5e;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+    }
 
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-dark);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color: var(--text-main);
+    }
+
+    #gameContainer {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    canvas#gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: none;
+      touch-action: none;
+    }
+
+    /* Üst Bilgi Çubuğu (HUD) */
+    #hud {
+      position: absolute;
+      top: 12px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      z-index: 15;
+      gap: 8px;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hud-pill {
+      background: rgba(7, 14, 26, 0.78);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      border-radius: 14px;
+      padding: 7px 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    .hud-label {
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+    }
+
+    .hud-value {
+      font-size: 18px;
+      font-weight: 900;
+      color: #fff;
+      line-height: 1.1;
+    }
+
+    .hud-value.gold { color: var(--gold); }
+
+    .hud-btn {
+      pointer-events: auto;
+      cursor: pointer;
+      background: rgba(15, 29, 48, 0.88);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: #fff;
+      border-radius: 12px;
+      padding: 8px 12px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .hud-btn:hover {
+      background: rgba(56, 189, 248, 0.22);
+      border-color: var(--accent);
+      transform: translateY(-1px);
+    }
+
+    .hud-btn:active { transform: scale(0.96); }
+
+    .version-pill {
+      pointer-events: auto;
+      cursor: pointer;
+      background: rgba(14, 165, 233, 0.18);
+      border: 1px solid rgba(56, 189, 248, 0.55);
+      color: #7dd3fc;
+      border-radius: 12px;
+      padding: 8px 12px;
+      font-size: 11.5px;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .version-pill:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.35);
+    }
+
+    .supporter-pill {
+      pointer-events: auto;
+      cursor: pointer;
+      background: linear-gradient(135deg, rgba(250, 204, 21, 0.2), rgba(245, 158, 11, 0.25));
+      border: 1px solid rgba(250, 204, 21, 0.6);
+      color: #fde047;
+      border-radius: 12px;
+      padding: 8px 12px;
+      font-size: 12px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    /* Bölüm Geçiş Bildirimi */
+    #regionBanner {
+      position: absolute;
+      top: 74px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-20px);
+      background: linear-gradient(135deg, rgba(6, 13, 23, 0.94), rgba(16, 36, 62, 0.95));
+      border: 1px solid var(--accent);
+      box-shadow: 0 0 30px rgba(56, 189, 248, 0.45);
+      border-radius: 999px;
+      padding: 8px 24px;
+      text-align: center;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.35s ease, transform 0.35s ease;
+      z-index: 16;
+      white-space: nowrap;
+    }
+
+    #regionBanner.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    #regionBanner .sub {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      color: var(--accent);
+      text-transform: uppercase;
+    }
+
+    #regionBanner .title {
+      font-size: 16px;
+      font-weight: 900;
+      color: #fff;
+    }
+
+    /* Engel Uyarı Rozeti */
+    #obstacleLabel {
+      position: absolute;
+      top: 128px;
+      left: 50%;
+      transform: translateX(-50%) scale(0.9);
+      background: rgba(244, 63, 94, 0.24);
+      border: 1px solid rgba(244, 63, 94, 0.8);
+      color: #fecdd3;
+      padding: 6px 16px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      pointer-events: none;
+      opacity: 0;
+      z-index: 16;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    #obstacleLabel.show {
+      opacity: 1;
+      transform: translateX(-50%) scale(1);
+      animation: pulseWarn 0.75s infinite alternate;
+    }
+
+    @keyframes pulseWarn {
+      from { box-shadow: 0 0 12px rgba(244, 63, 94, 0.3); }
+      to { box-shadow: 0 0 26px rgba(244, 63, 94, 0.78); }
+    }
+
+    /* Gizli Sağ Alt Admin Tetikleyici */
+    #secretAdminTrigger {
+      position: absolute;
+      right: 12px;
+      bottom: 12px;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: rgba(15, 29, 48, 0.45);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      color: rgba(148, 163, 184, 0.65);
+      font-size: 15px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 40;
+      transition: all 0.2s ease;
+    }
+
+    #secretAdminTrigger:hover {
+      background: rgba(56, 189, 248, 0.25);
+      color: #fff;
+      border-color: var(--accent);
+      transform: rotate(45deg);
+    }
+
+    /* Overlay & Glassmorphism Kartlar */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at top, rgba(14, 35, 62, 0.82), rgba(4, 9, 17, 0.94));
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      z-index: 30;
+      overflow-y: auto;
+    }
+
+    .overlay.hidden { display: none; }
+
+    .card {
+      width: 100%;
+      max-width: 840px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 24px;
+      padding: 18px 20px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      max-height: 94vh;
+      overflow-y: auto;
+    }
+
+    .card::-webkit-scrollbar { width: 6px; }
+    .card::-webkit-scrollbar-thumb { background: rgba(56, 189, 248, 0.35); border-radius: 999px; }
+
+    .header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+    }
+
+    .brand-title {
+      font-size: clamp(20px, 3.6vw, 28px);
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      background: linear-gradient(90deg, #ffffff, #38bdf8, #facc15);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      line-height: 1.1;
+    }
+
+    .version-badge {
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid rgba(56, 189, 248, 0.48);
+      color: #7dd3fc;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 5px 12px;
+      border-radius: 999px;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+    }
+
+    .version-badge.supporter {
+      background: rgba(250, 204, 21, 0.22);
+      border-color: rgba(250, 204, 21, 0.7);
+      color: #fde047;
+    }
+
+    .subtitle {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      margin-bottom: 12px;
+      line-height: 1.45;
+    }
+
+    /* İsteğe Bağlı Destek Şeridi */
+    .support-banner {
+      background: linear-gradient(135deg, rgba(250, 204, 21, 0.14), rgba(56, 189, 248, 0.12));
+      border: 1px solid rgba(250, 204, 21, 0.42);
+      border-radius: 16px;
+      padding: 11px 14px;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .support-banner.hidden { display: none; }
+
+    .support-banner-info { flex: 1 1 280px; }
+
+    .support-banner-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: #fde047;
+      margin-bottom: 2px;
+    }
+
+    .support-banner-desc {
+      font-size: 11.5px;
+      color: #cbd5e1;
+      line-height: 1.35;
+    }
+
+    .support-open-btn {
+      background: linear-gradient(135deg, #facc15, #f59e0b);
+      color: #090d16;
+      border: none;
+      border-radius: 11px;
+      padding: 8px 14px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 900;
+      cursor: pointer;
+      white-space: nowrap;
+      box-shadow: 0 6px 18px rgba(250, 204, 21, 0.28);
+    }
+
+    .section-title {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--accent);
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* 10 Başlangıç Stadyumu Seçici Gridi */
+    .stadiums-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 7px;
+      margin-bottom: 15px;
+    }
+
+    @media (max-width: 720px) {
+      .stadiums-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .stadium-card {
+      background: rgba(15, 29, 48, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 12px;
+      padding: 8px 9px;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.16s ease;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .stadium-card:hover {
+      border-color: rgba(56, 189, 248, 0.6);
+      transform: translateY(-2px);
+    }
+
+    .stadium-card.selected {
+      background: rgba(56, 189, 248, 0.2);
+      border-color: var(--accent);
+      box-shadow: 0 0 16px rgba(56, 189, 248, 0.28);
+    }
+
+    .stadium-swatch {
+      height: 6px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+    }
+
+    .stadium-num {
+      font-size: 9.5px;
+      font-weight: 800;
+      color: var(--accent);
+      letter-spacing: 0.05em;
+    }
+
+    .stadium-name {
+      font-size: 11.5px;
+      font-weight: 800;
+      color: #fff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .stadium-pts {
+      font-size: 9.5px;
+      color: var(--text-muted);
+    }
+
+    /* Kulüp Seçimi */
+    .clubs-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 15px;
+    }
+
+    @media (max-width: 640px) {
+      .clubs-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .club-item {
+      background: rgba(15, 29, 48, 0.76);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 14px;
+      padding: 9px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .club-item:hover {
+      border-color: rgba(56, 189, 248, 0.55);
+      transform: translateY(-2px);
+    }
+
+    .club-item.selected {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: var(--accent);
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.25);
+    }
+
+    .club-top {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .club-crest-wrap {
+      width: 36px;
+      height: 36px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .club-info {
+      text-align: left;
+      overflow: hidden;
+      flex: 1;
+    }
+
+    .club-name {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: #fff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .club-tag {
+      font-size: 10px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    /* Krampon Seçim Izgarası */
+    .shoes {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 15px;
+    }
+
+    @media (max-width: 660px) {
+      .shoes { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .shoe-card {
+      position: relative;
+      background: rgba(15, 29, 48, 0.76);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 14px;
+      padding: 9px 8px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      gap: 5px;
+    }
+
+    .shoe-card:hover:not(.locked) {
+      border-color: rgba(56, 189, 248, 0.6);
+      transform: translateY(-2px);
+    }
+
+    .shoe-card.selected {
+      background: rgba(56, 189, 248, 0.2);
+      border-color: var(--accent);
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.28);
+    }
+
+    .shoe-card.locked {
+      opacity: 0.56;
+      cursor: not-allowed;
+      filter: grayscale(0.45);
+    }
+
+    .shoe-preview-wrap {
+      width: 82px;
+      height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .shoe-name {
+      font-size: 11.5px;
+      font-weight: 800;
+      color: #f1f5f9;
+      line-height: 1.2;
+    }
+
+    .shoe-req {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(250, 204, 21, 0.14);
+      color: var(--gold);
+    }
+
+    .shoe-req.unlocked {
+      background: rgba(34, 197, 94, 0.16);
+      color: #4ade80;
+    }
+
+    .upload-row {
+      display: flex;
+      gap: 4px;
+      width: 100%;
+      justify-content: center;
+    }
+
+    .upload-badge-btn {
+      flex: 1;
+      background: rgba(30, 58, 95, 0.65);
+      border: 1px dashed rgba(56, 189, 248, 0.45);
+      color: #bae6fd;
+      border-radius: 8px;
+      padding: 4px 5px;
+      font-family: inherit;
+      font-size: 9.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .upload-badge-btn:hover {
+      background: rgba(56, 189, 248, 0.22);
+      border-color: var(--accent);
+    }
+
+    .clear-badge-btn {
+      background: rgba(244, 63, 94, 0.2);
+      border: 1px solid rgba(244, 63, 94, 0.45);
+      color: #fda4af;
+      border-radius: 8px;
+      padding: 4px 6px;
+      font-size: 9.5px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    /* Aksiyon Butonları */
+    .actions-row {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+    }
+
+    .controls-hint {
+      font-size: 11.5px;
+      color: #cbd5e1;
+      background: rgba(15, 29, 48, 0.78);
+      padding: 9px 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      flex: 1 1 260px;
+      line-height: 1.4;
+    }
+
+    .primary-btn {
+      flex: 1 1 200px;
+      background: linear-gradient(135deg, #0284c7, #38bdf8);
+      color: #04101e;
+      border: none;
+      border-radius: 14px;
+      padding: 13px 20px;
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 900;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      box-shadow: 0 10px 28px rgba(56, 189, 248, 0.42);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+      text-transform: uppercase;
+    }
+
+    .primary-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 14px 34px rgba(56, 189, 248, 0.6);
+    }
+
+    .secondary-btn {
+      background: rgba(15, 29, 48, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      color: #fff;
+      border-radius: 13px;
+      padding: 11px 15px;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .secondary-btn:hover {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.16);
+    }
+
+    .gold-btn {
+      background: linear-gradient(135deg, #facc15, #f59e0b);
+      color: #090d16;
+      border: none;
+      border-radius: 13px;
+      padding: 12px 16px;
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(250, 204, 21, 0.35);
+    }
+
+    .danger-btn {
+      background: rgba(244, 63, 94, 0.2);
+      border: 1px solid rgba(244, 63, 94, 0.55);
+      color: #fecdd3;
+      border-radius: 11px;
+      padding: 9px 13px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    /* Destek Modalı */
+    .support-modal-card { max-width: 520px; }
+
+    .free-guarantee-box {
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(16, 185, 129, 0.45);
+      color: #a7f3d0;
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 12px;
+      line-height: 1.45;
+      margin-bottom: 12px;
+    }
+
+    .tiers-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .tier-btn {
+      background: rgba(15, 29, 48, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 13px;
+      padding: 10px 11px;
+      text-align: left;
+      cursor: pointer;
+      color: #fff;
+      font-family: inherit;
+    }
+
+    .tier-btn.selected {
+      background: rgba(250, 204, 21, 0.18);
+      border-color: var(--gold);
+    }
+
+    .tier-price { font-size: 16px; font-weight: 900; color: var(--gold); }
+    .tier-name { font-size: 12px; font-weight: 700; }
+    .tier-desc { font-size: 10.5px; color: var(--text-muted); }
+
+    .custom-amount-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+      background: rgba(15, 29, 48, 0.75);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      border-radius: 12px;
+      padding: 8px 12px;
+    }
+
+    .custom-amount-row input, .admin-input {
+      width: 100%;
+      background: rgba(6, 13, 23, 0.85);
+      border: 1px solid rgba(56, 189, 248, 0.38);
+      border-radius: 9px;
+      padding: 8px 10px;
+      color: #fff;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      outline: none;
+    }
+
+    .ext-link-btn {
+      background: rgba(56, 189, 248, 0.15);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #7dd3fc;
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 12px;
+      font-weight: 800;
+      text-align: center;
+      text-decoration: none;
+      display: block;
+    }
+
+    .modal-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    /* Admin Paneli Stilleri */
+    .admin-card { max-width: 720px; }
+
+    .pin-box {
+      max-width: 360px;
+      margin: 20px auto;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .admin-tabs {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+      padding-bottom: 10px;
+    }
+
+    .admin-tab-btn {
+      background: rgba(15, 29, 48, 0.8);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      color: #cbd5e1;
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .admin-tab-btn.active {
+      background: rgba(56, 189, 248, 0.22);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .admin-pane { display: none; }
+    .admin-pane.active { display: block; }
+
+    .admin-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: rgba(15, 29, 48, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 12px;
+      padding: 10px 13px;
+      margin-bottom: 9px;
+      flex-wrap: wrap;
+    }
+
+    .admin-row label {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #f1f5f9;
+    }
+
+    .admin-row small {
+      display: block;
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 400;
+    }
+
+    .admin-btn-group {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .teleport-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 7px;
+      margin-top: 8px;
+    }
+
+    .teleport-btn {
+      background: rgba(15, 29, 48, 0.88);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: #e0f2fe;
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .teleport-btn:hover {
+      background: rgba(56, 189, 248, 0.25);
+      border-color: var(--accent);
+    }
+
+    textarea.admin-textarea {
+      width: 100%;
+      height: 84px;
+      background: rgba(6, 13, 23, 0.88);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 10px;
+      padding: 8px;
+      color: #a7f3d0;
+      font-family: monospace;
+      font-size: 11px;
+      resize: vertical;
+    }
+
+    /* Oyun Sonu Kartı */
+    .gameover-card {
+      max-width: 440px;
+      text-align: center;
+    }
+
+    .gameover-title {
+      font-size: 28px;
+      font-weight: 900;
+      color: #f43f5e;
+      margin-bottom: 4px;
+    }
+
+    .gameover-reason {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-bottom: 16px;
+    }
+
+    .stats-box {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .stat-item {
+      background: rgba(15, 29, 48, 0.85);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      border-radius: 14px;
+      padding: 11px 8px;
+    }
+
+    .stat-item .lbl {
+      font-size: 10px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .stat-item .val {
+      font-size: 21px;
+      font-weight: 900;
+      color: #fff;
+    }
+
+    .unlock-notice {
+      background: rgba(250, 204, 21, 0.15);
+      border: 1px solid rgba(250, 204, 21, 0.5);
+      color: #fde047;
+      border-radius: 12px;
+      padding: 10px;
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 14px;
+    }
+
+    .unlock-notice.hidden { display: none; }
+
+    .btn-stack {
+      display: flex;
+      gap: 10px;
+    }
+
+    /* Toast Bildirimi */
+    #toastMsg {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: rgba(6, 13, 23, 0.95);
+      border: 1px solid var(--accent);
+      color: #f8fafc;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 60;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+      white-space: nowrap;
+    }
+
+    #toastMsg.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <div id="gameContainer">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Gizli Dosya Seçici (Özel PNG/SVG/JPG Arma Yükleme) -->
+    <input type="file" id="customEmblemInput" accept="image/png,image/jpeg,image/svg+xml,image/webp" style="display:none;" />
+
+    <!-- Üst Bilgi Çubuğu (HUD) -->
+    <div id="hud">
+      <div class="hud-group">
+        <div class="hud-pill">
+          <div>
+            <div class="hud-label">Skor</div>
+            <div class="hud-value" id="hudScore">0</div>
+          </div>
+        </div>
+        <div class="hud-pill">
+          <div>
+            <div class="hud-label">Rekor</div>
+            <div class="hud-value gold" id="hudBest">0</div>
+          </div>
+        </div>
+        <div class="hud-pill">
+          <div>
+            <div class="hud-label">Stadyum</div>
+            <div class="hud-value" id="hudStage" style="font-size:13.5px;">01. Boğaz Arena</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <span class="version-pill" id="hudVersionBadge" title="v2.6 Güncel Sürüm">v2.6 • 10 STADYUM</span>
+        <button class="supporter-pill" id="hudSupporterBadge" title="İsteğe Bağlı Destek">☕ Destek Ol</button>
+        <button class="hud-btn" id="btnSound" title="Sesi Aç/Kapat">🔊 Ses</button>
+        <button class="hud-btn" id="btnOpenMenu">🏠 Menü</button>
+      </div>
+    </div>
+
+    <!-- Bölüm Geçiş Bildirimi -->
+    <div id="regionBanner">
+      <div class="sub" id="regionSub">STADYUM 01 / 10</div>
+      <div class="title" id="regionName">BOĞAZ ARENA</div>
+    </div>
+
+    <!-- Engel Uyarı Rozeti -->
+    <div id="obstacleLabel">⚠️ DİKKAT: KONİ SAHADA!</div>
+
+    <!-- Sağ Alt Gizli Admin Paneli Tetikleyicisi -->
+    <button id="secretAdminTrigger" title="Yönetici Paneli">⚙</button>
+
+    <!-- Ana Menü Ekranı -->
+    <div class="overlay" id="menuOverlay">
+      <div class="card">
+        <div class="header-row">
+          <div>
+            <h1 class="brand-title">SÜPER LİG TOP SEKTİRME</h1>
+          </div>
+          <span class="version-badge" id="menuVersionBadge" title="5 kez tıklayarak Admin Panelini aç">v2.6 • 10 STADYUM</span>
+        </div>
+
+        <p class="subtitle">
+          Kramponun imlecini takip eder! Topu düşürmeden sektir, <strong>tıklayarak/dokunarak Vole</strong> vur (+2 Puan), her 10 puanda bir <strong>10 benzersiz stadyum</strong> arasında ilerle!
+        </p>
+
+        <!-- İsteğe Bağlı Destek Paketi Şeridi -->
+        <div class="support-banner" id="menuSupportBanner">
+          <div class="support-banner-info">
+            <div class="support-banner-title" id="bannerSupportTitle">☕ İsteğe Bağlı Destek Paketi (Oyun Tamamen Ücretsizdir)</div>
+            <div class="support-banner-desc" id="bannerSupportDesc">
+              Oyunun tüm bölümleri %100 ücretsizdir! Dilersen geliştiriciye gönlünden kopan bir destek (0₺, 5₺, 15₺, 30₺) bırakıp <strong>⭐ Destekçi Rozeti & +2x Puan Bonusu</strong> açabilirsin.
+            </div>
+          </div>
+          <button class="support-open-btn" id="btnOpenSupport">⭐ Destek Seçenekleri</button>
+        </div>
+
+        <!-- 1. Başlangıç Stadyumu Seçici -->
+        <div class="section-title">
+          <span>1. Başlangıç Stadyumu Seç (10 Benzersiz Atmosfer)</span>
+          <span id="selectedStadiumLabel" style="color:#38bdf8;">01. Boğaz Arena</span>
+        </div>
+        <div class="stadiums-grid" id="stadiumsGrid"></div>
+
+        <!-- 2. Kulüp Seçimi -->
+        <div class="section-title">
+          <span>2. Takım & Maç Topu Seç (Özgün Armalar + Özel Yükleme)</span>
+          <span id="selectedClubLabel" style="color:#facc15;">Kara Kartal SK</span>
+        </div>
+        <div class="clubs-grid" id="clubsGrid"></div>
+
+        <!-- 3. Krampon Seçimi -->
+        <div class="section-title">
+          <span>3. Krampon Koleksiyonu (Rekorla veya Destekle Açılır)</span>
+          <span style="color:#94a3b8;">Rekorun: <strong id="menuBestScore" style="color:#facc15;">0</strong></span>
+        </div>
+        <div class="shoes" id="shoesGrid"></div>
+
+        <div class="actions-row">
+          <div class="controls-hint">
+            🖱️ <strong>Fare / Dokunmatik:</strong> Kramponu hareket ettir<br>
+            ⚡ <strong>Sol Tık / Dokun / Boşluk:</strong> Vole vuruşu (+2 Puan)
+          </div>
+          <button class="primary-btn" id="btnStartGame">⚽ MAÇA BAŞLA</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- İsteğe Bağlı Destek Paketi Modalı -->
+    <div class="overlay hidden" id="supportOverlay">
+      <div class="card support-modal-card">
+        <div class="header-row">
+          <h2 class="brand-title" style="font-size:21px;" id="supportModalHeading">☕ İsteğe Bağlı Destek Paketi</h2>
+          <button class="hud-btn" id="btnCloseSupport">✕ Kapat</button>
+        </div>
+
+        <div class="free-guarantee-box">
+          ✅ <strong>Tamamen İsteğe Bağlı:</strong> Oyunun 10 stadyumu ve tüm oynanışı <strong>%100 ücretsizdir</strong>. Hiçbir ödeme yapmadan oynamaya devam edebilirsin.
+        </div>
+
+        <div class="tiers-grid" id="tiersGrid">
+          <button class="tier-btn" data-amount="0">
+            <div class="tier-price">0₺</div>
+            <div class="tier-name">Ücretsiz Oyna</div>
+            <div class="tier-desc">Standart ücretsiz sürüm</div>
+          </button>
+          <button class="tier-btn selected" data-amount="5">
+            <div class="tier-price">5₺</div>
+            <div class="tier-name">Çay Desteği</div>
+            <div class="tier-desc">Temsili küçük destek</div>
+          </button>
+          <button class="tier-btn" data-amount="15">
+            <div class="tier-price">15₺</div>
+            <div class="tier-name">Kahve Desteği</div>
+            <div class="tier-desc">Geliştirmeye enerji</div>
+          </button>
+          <button class="tier-btn" data-amount="30">
+            <div class="tier-price">30₺</div>
+            <div class="tier-name">Süper Destekçi</div>
+            <div class="tier-desc">Gönülden büyük destek</div>
+          </button>
+        </div>
+
+        <div class="custom-amount-row">
+          <label for="customAmountInput" style="font-size:12px;font-weight:700;white-space:nowrap;">Özel Tutar (₺):</label>
+          <input type="number" id="customAmountInput" min="0" max="9999" value="5" />
+        </div>
+
+        <div class="modal-actions">
+          <a href="#" target="_blank" rel="noopener noreferrer" class="ext-link-btn" id="externalSupportAnchor">
+            🔗 Harici Destek Sayfasını Aç
+          </a>
+          <button class="gold-btn" id="btnActivateSupporter">⭐ Destekçi Rozetini (+2x Bonus) Aktifleştir</button>
+          <button class="secondary-btn" id="btnContinueFree">Ücretsiz Devam Et</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Gizli Admin Paneli Modalı -->
+    <div class="overlay hidden" id="adminOverlay">
+      <div class="card admin-card">
+        <div class="header-row">
+          <h2 class="brand-title" style="font-size:21px;">🛡️ YÖNETİCİ PANELİ (v2.6 ADMIN)</h2>
+          <button class="hud-btn" id="btnCloseAdmin">✕ Kapat</button>
+        </div>
+
+        <!-- PIN Giriş Ekranı -->
+        <div id="adminPinView" class="pin-box">
+          <p style="font-size:13px;color:#cbd5e1;">Yönetici ayarlarına erişmek için PIN girin:<br><small style="color:#94a3b8;">(Varsayılan PIN: 1903)</small></p>
+          <input type="password" id="adminPinInput" class="admin-input" placeholder="PIN Girin..." style="text-align:center;font-size:16px;" />
+          <button class="primary-btn" id="btnUnlockAdmin">🔓 Giriş Yap</button>
+        </div>
+
+        <!-- Kimlik Doğrulandıktan Sonra Açılan 4 Sekmeli Kontrol Paneli -->
+        <div id="adminDashboardView" style="display:none;">
+          <div class="admin-tabs">
+            <button class="admin-tab-btn active" data-tab="tabGeneral">1. Genel & Kilitler</button>
+            <button class="admin-tab-btn" data-tab="tabPhysics">2. Fizik & 10 Stadyum</button>
+            <button class="admin-tab-btn" data-tab="tabStore">3. Mağaza & Destek</button>
+            <button class="admin-tab-btn" data-tab="tabBackup">4. Yedek & Güvenlik</button>
+          </div>
+
+          <!-- Sekme 1: Genel & Kilitler -->
+          <div class="admin-pane active" id="tabGeneral">
+            <div class="admin-row">
+              <div>
+                <label>Tüm Krampon Kilitleri</label>
+                <small>8 kramponun tamamını anında açar veya skora göre kilitler</small>
+              </div>
+              <div class="admin-btn-group">
+                <button class="hud-btn" id="admUnlockAllBoots">🔓 Tümünü Aç</button>
+                <button class="hud-btn" id="admLockBootsByScore">🔒 Skora Göre</button>
+              </div>
+            </div>
+
+            <div class="admin-row">
+              <div>
+                <label>Destekçi Modu (+2x Puan & Altın Aura)</label>
+                <small id="admSupporterStatus">Durum: Kapalı</small>
+              </div>
+              <button class="gold-btn" style="padding:8px 14px;font-size:12px;" id="admToggleSupporter">⭐ Aç / Kapat</button>
+            </div>
+
+            <div class="admin-row">
+              <div>
+                <label>Ölümsüzlük (God Mode)</label>
+                <small id="admGodStatus">Top yere düşerse veya engele çarparsa otomatik yukarı fırlar</small>
+              </div>
+              <button class="hud-btn" id="admToggleGod">🛡️ God Mode: KAPALI</button>
+            </div>
+
+            <div class="admin-row">
+              <div>
+                <label>Rekor Skoru Düzenle</label>
+                <small>Kayıtlı en yüksek skoru doğrudan değiştir</small>
+              </div>
+              <div class="admin-btn-group" style="align-items:center;">
+                <input type="number" id="admBestInput" class="admin-input" style="width:95px;" value="0" />
+                <button class="hud-btn" id="admSetBest">💾 Kaydet</button>
+              </div>
+            </div>
+
+            <div class="admin-row">
+              <div>
+                <label>Aktif Maça Test Puanı Ekle</label>
+                <small>Oyun içindeyken skor artırıp stadyum geçişlerini test et</small>
+              </div>
+              <div class="admin-btn-group">
+                <button class="hud-btn" data-add-score="10">+10 Puan</button>
+                <button class="hud-btn" data-add-score="50">+50 Puan</button>
+                <button class="hud-btn" data-add-score="100">+100 Puan</button>
+              </div>
+            </div>
+
+            <div class="admin-row">
+              <div>
+                <label>Fabrika Ayarlarına Sıfırla</label>
+                <small>Tüm yerel kayıtları, özel armaları ve skorları temizler</small>
+              </div>
+              <button class="danger-btn" id="admResetAll">🗑️ Tüm Verileri Sil</button>
+            </div>
+          </div>
+
+          <!-- Sekme 2: Fizik & 10 Stadyum -->
+          <div class="admin-pane" id="tabPhysics">
+            <div class="admin-row">
+              <div>
+                <label>Yerçekimi Çarpanı: <span id="lblGravMult" style="color:#38bdf8;">1.00x</span></label>
+                <small>0.40x (Çok yavaş süzülme) — 2.00x (Hızlı düşüş)</small>
+              </div>
+              <input type="range" id="rngGravMult" min="0.4" max="2.0" step="0.05" value="1.0" style="width:170px;" />
+            </div>
+
+            <div class="admin-row">
+              <div>
+                <label>Vuruş / Sekme Gücü: <span id="lblKickMult" style="color:#38bdf8;">1.00x</span></label>
+                <small>0.60x — 1.60x</small>
+              </div>
+              <input type="range" id="rngKickMult" min="0.6" max="1.6" step="0.05" value="1.0" style="width:170px;" />
+            </div>
+
+            <div class="admin-row">
+              <div>
+                <label>Engel Hızı Çarpanı: <span id="lblObsMult" style="color:#38bdf8;">1.00x</span></label>
+                <small>0.30x — 2.00x</small>
+              </div>
+              <input type="range" id="rngObsMult" min="0.3" max="2.0" step="0.05" value="1.0" style="width:170px;" />
+            </div>
+
+            <div class="admin-row">
+              <div>
+                <label>Engelleri Tamamen Kapat</label>
+                <small>Koni, bariyer ve havadaki engellerin çıkışını durdurur</small>
+              </div>
+              <button class="hud-btn" id="admToggleObstacles">🚧 Engeller: AÇIK</button>
+            </div>
+
+            <div style="margin-top:10px;">
+              <label style="font-size:12px;font-weight:800;color:#38bdf8;">10 Stadyuma Tek Tıkla Işınlan (Canlı Önizleme):</label>
+              <div class="teleport-grid" id="adminTeleportGrid"></div>
+            </div>
+          </div>
+
+          <!-- Sekme 3: Mağaza & Destek -->
+          <div class="admin-pane" id="tabStore">
+            <div class="admin-row">
+              <div>
+                <label>Ana Menü Destek Şeridini Göster</label>
+                <small>İsteğe bağlı destek kutusunu menüde gizle veya göster</small>
+              </div>
+              <button class="hud-btn" id="admToggleSupportBanner">👁️ Şerit: GÖRÜNÜR</button>
+            </div>
+
+            <div class="admin-row" style="flex-direction:column;align-items:stretch;">
+              <label>Destek Modalı Başlığı</label>
+              <input type="text" id="admSupportTitleInput" class="admin-input" />
+            </div>
+
+            <div class="admin-row" style="flex-direction:column;align-items:stretch;">
+              <label>Harici Destek Linki (SUPPORT_LINK)</label>
+              <input type="text" id="admSupportLinkInput" class="admin-input" placeholder="https://buymeacoffee.com/..." />
+            </div>
+
+            <button class="primary-btn" style="width:100%;" id="admSaveStoreSettings">💾 Mağaza Ayarlarını Kaydet</button>
+          </div>
+
+          <!-- Sekme 4: Yedek & Güvenlik -->
+          <div class="admin-pane" id="tabBackup">
+            <div class="admin-row" style="flex-direction:column;align-items:stretch;">
+              <label>JSON Ayar Dışa / İçe Aktarma</label>
+              <textarea id="admJsonArea" class="admin-textarea" placeholder="JSON verisi burada görünür..."></textarea>
+              <div class="admin-btn-group" style="margin-top:6px;">
+                <button class="hud-btn" id="admExportJson">📤 Dışa Aktar & Kopyala</button>
+                <button class="hud-btn" id="admImportJson">📥 JSON İçe Aktar</button>
+              </div>
+            </div>
+
+            <div class="admin-row">
+              <div>
+                <label>Admin PIN Değiştir</label>
+                <small>Yeni yönetici şifresi belirleyin</small>
+              </div>
+              <div class="admin-btn-group">
+                <input type="text" id="admNewPinInput" class="admin-input" style="width:120px;" placeholder="Yeni PIN" />
+                <button class="hud-btn" id="admSaveNewPin">🔑 Güncelle</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Oyun Sonu Ekranı -->
+    <div class="overlay hidden" id="gameOverOverlay">
+      <div class="card gameover-card">
+        <div class="gameover-title">TOP DÜŞTÜ!</div>
+        <div class="gameover-reason" id="gameOverReason">Top çimlere değdi.</div>
+
+        <div class="stats-box">
+          <div class="stat-item">
+            <div class="lbl">Skor</div>
+            <div class="val" id="endScore">0</div>
+          </div>
+          <div class="stat-item">
+            <div class="lbl">En İyi</div>
+            <div class="val" style="color:#facc15;" id="endBest">0</div>
+          </div>
+          <div class="stat-item">
+            <div class="lbl">Stadyum</div>
+            <div class="val" style="color:#38bdf8;font-size:13px;padding-top:5px;" id="endStage">01. Boğaz</div>
+          </div>
+        </div>
+
+        <div class="unlock-notice hidden" id="unlockNotice">
+          🎉 Yeni Krampon Kilidi Açıldı!
+        </div>
+
+        <div class="btn-stack">
+          <button class="secondary-btn" id="btnBackMenu">🏠 Menü</button>
+          <button class="primary-btn" id="btnRestart">🔄 TEKRAR OYNA</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Kısa Bilgi Mesajı (Toast) -->
+    <div id="toastMsg">Güncellendi!</div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // =========================================================
+      // GELİŞTİRİCİ AYARI: Harici Destek Sayfası Bağlantısı
+      // =========================================================
+      const SUPPORT_LINK = 'https://buymeacoffee.com/';
+      const STORAGE_KEY = 'superlig_sektirme_v2_6_data';
+
+      // =========================================================
+      // 1. 10 BENZERSİZ STADYUM, 6 KULÜP TEMASI VE 8 ARMALI KRAMPON
+      // =========================================================
+      const STADIUMS = [
+        {
+          id: 'bogaz',
+          num: '01',
+          name: 'Boğaz Arena',
+          shortName: '01. Boğaz Arena',
+          minScore: 0,
+          skyTop: '#040b16',
+          skyBottom: '#0f294a',
+          pitchTop: '#15803d',
+          pitchBottom: '#064e3b',
+          lineColor: 'rgba(255, 255, 255, 0.5)',
+          gravity: 0.24,
+          dragX: 0.986,
+          weather: 'floodlight'
+        },
+        {
+          id: 'desert',
+          num: '02',
+          name: 'Kızıl Çöl Stadyumu',
+          shortName: '02. Kızıl Çöl',
+          minScore: 10,
+          skyTop: '#451a03',
+          skyBottom: '#ea580c',
+          pitchTop: '#d97706',
+          pitchBottom: '#92400e',
+          lineColor: 'rgba(254, 243, 199, 0.52)',
+          gravity: 0.245,
+          dragX: 0.985,
+          weather: 'sand'
+        },
+        {
+          id: 'tropical',
+          num: '03',
+          name: 'Tropikal Okyanus Sahası',
+          shortName: '03. Tropikal',
+          minScore: 20,
+          skyTop: '#0c4a6e',
+          skyBottom: '#06b6d4',
+          pitchTop: '#eab308',
+          pitchBottom: '#ca8a04',
+          lineColor: 'rgba(255, 255, 255, 0.65)',
+          gravity: 0.24,
+          dragX: 0.986,
+          weather: 'breeze'
+        },
+        {
+          id: 'ice',
+          num: '04',
+          name: 'Kuzey Buzul Arenası',
+          shortName: '04. Kuzey Buzul',
+          minScore: 30,
+          skyTop: '#082f49',
+          skyBottom: '#38bdf8',
+          pitchTop: '#e0f2fe',
+          pitchBottom: '#7dd3fc',
+          lineColor: 'rgba(3, 105, 161, 0.45)',
+          gravity: 0.24,
+          dragX: 0.994, // Hafif kaygan yatay sekme
+          weather: 'snow'
+        },
+        {
+          id: 'derby',
+          num: '05',
+          name: 'Derbi Ateşi Stadyumu',
+          shortName: '05. Derbi Ateşi',
+          minScore: 40,
+          skyTop: '#180408',
+          skyBottom: '#881337',
+          pitchTop: '#166534',
+          pitchBottom: '#052e16',
+          lineColor: 'rgba(253, 224, 71, 0.55)',
+          gravity: 0.245,
+          dragX: 0.986,
+          weather: 'flares'
+        },
+        {
+          id: 'champions',
+          num: '06',
+          name: 'Şampiyonlar Yıldız Arenası',
+          shortName: '06. Şampiyonlar',
+          minScore: 50,
+          skyTop: '#03071e',
+          skyBottom: '#1e1b4b',
+          pitchTop: '#15803d',
+          pitchBottom: '#064e3b',
+          lineColor: 'rgba(250, 204, 21, 0.65)',
+          gravity: 0.24,
+          dragX: 0.987,
+          weather: 'goldstars'
+        },
+        {
+          id: 'london',
+          num: '07',
+          name: 'Yağmurlu Londra Park',
+          shortName: '07. Londra Park',
+          minScore: 60,
+          skyTop: '#0f172a',
+          skyBottom: '#334155',
+          pitchTop: '#14532d',
+          pitchBottom: '#052e16',
+          lineColor: 'rgba(186, 230, 253, 0.55)',
+          gravity: 0.245,
+          dragX: 0.988,
+          weather: 'rain'
+        },
+        {
+          id: 'cyber',
+          num: '08',
+          name: 'Neon Siber Arena',
+          shortName: '08. Neon Siber',
+          minScore: 70,
+          skyTop: '#090214',
+          skyBottom: '#3b0764',
+          pitchTop: '#1e1b4b',
+          pitchBottom: '#090214',
+          lineColor: 'rgba(34, 211, 238, 0.85)',
+          gravity: 0.235,
+          dragX: 0.988,
+          weather: 'cyber'
+        },
+        {
+          id: 'volcano',
+          num: '09',
+          name: 'Volkanik Krater Sahası',
+          shortName: '09. Volkan Krater',
+          minScore: 80,
+          skyTop: '#1c0603',
+          skyBottom: '#9a3412',
+          pitchTop: '#292524',
+          pitchBottom: '#0c0a09',
+          lineColor: 'rgba(249, 115, 22, 0.85)',
+          gravity: 0.245,
+          dragX: 0.986,
+          weather: 'embers'
+        },
+        {
+          id: 'galaxy',
+          num: '10',
+          name: 'Galaksi Uzay Stadyumu',
+          shortName: '10. Galaksi Uzay',
+          minScore: 90,
+          skyTop: '#010208',
+          skyBottom: '#1e1b4b',
+          pitchTop: '#172554',
+          pitchBottom: '#020617',
+          lineColor: 'rgba(56, 189, 248, 0.78)',
+          gravity: 0.24 * 0.72, // Düşük yerçekimi (0.72x)
+          dragX: 0.991,
+          weather: 'space'
+        }
+      ];
+
+      const CLUBS = [
+        { id: 'kartal', name: 'Kara Kartal SK', motto: 'Siyah Beyaz • Boğazın Kartalı', primary: '#0f172a', secondary: '#f8fafc', emblemType: 'eagle' },
+        { id: 'aslan', name: 'Aslan Spor', motto: 'Sarı Kırmızı • Avrupa Fatihi', primary: '#b91c1c', secondary: '#facc15', emblemType: 'lion' },
+        { id: 'kanarya', name: 'Sarı Kanarya SK', motto: 'Sarı Lacivert • Kadıköy Ruhu', primary: '#1e3a8a', secondary: '#facc15', emblemType: 'canary' },
+        { id: 'firtina', name: 'Fırtına 61 FK', motto: 'Bordo Mavi • Karadeniz Fırtınası', primary: '#7f1d1d', secondary: '#38bdf8', emblemType: 'storm' },
+        { id: 'gozgoz', name: 'GözGöz FK', motto: 'Sarı Kırmızı • Körfez Efsanesi', primary: '#dc2626', secondary: '#facc15', emblemType: 'shield' },
+        { id: 'baykus', name: 'Boz Baykuş FK', motto: 'Turuncu Lacivert • Modern Güç', primary: '#ea580c', secondary: '#1e3a8a', emblemType: 'owl' }
+      ];
+
+      const BOOTS = [
+        { id: 'kartal_pro', name: 'Kara Kartal Pro', req: 0, main: '#090d16', stripe: '#f8fafc', sole: '#cbd5e1', studs: '#38bdf8', emblemType: 'eagle' },
+        { id: 'aslan_claw', name: 'Aslan Pençesi', req: 15, main: '#991b1b', stripe: '#facc15', sole: '#f59e0b', studs: '#fef08a', emblemType: 'lion' },
+        { id: 'kanarya_x', name: 'Sarı Kanarya X', req: 30, main: '#1d4ed8', stripe: '#fde047', sole: '#eab308', studs: '#ffffff', emblemType: 'canary' },
+        { id: 'firtina_61', name: 'Fırtına 61', req: 50, main: '#701a28', stripe: '#38bdf8', sole: '#0284c7', studs: '#bae6fd', emblemType: 'storm' },
+        { id: 'gozgoz_leg', name: 'GözGöz Efsane', req: 75, main: '#b91c1c', stripe: '#fde047', sole: '#991b1b', studs: '#facc15', emblemType: 'shield' },
+        { id: 'boz_baykus', name: 'Boz Baykuş', req: 100, main: '#c2410c', stripe: '#1e3a8a', sole: '#1e293b', studs: '#fb923c', emblemType: 'owl' },
+        { id: 'altin_krampon', name: 'Altın Krampon', req: 140, main: '#ca8a04', stripe: '#fef9c3', sole: '#78350f', studs: '#facc15', emblemType: 'crown' },
+        { id: 'yildizlar_ligi', name: 'Yıldızlar Ligi', req: 200, main: '#1e1b4b', stripe: '#38bdf8', sole: '#4f46e5', studs: '#e0f2fe', emblemType: 'star' }
+      ];
+
+      // =========================================================
+      // 2. WEB AUDIO SES MOTORU
+      // =========================================================
+      class SoundEngine {
+        constructor() {
+          this.ctx = null;
+          this.muted = false;
+        }
+        init() {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+        }
+        playKick(isVole = false) {
+          if (this.muted) return;
+          this.init();
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = isVole ? 'triangle' : 'sine';
+          osc.frequency.setValueAtTime(isVole ? 225 : 155, now);
+          osc.frequency.exponentialRampToValueAtTime(42, now + (isVole ? 0.19 : 0.12));
+          gain.gain.setValueAtTime(isVole ? 0.44 : 0.3, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + (isVole ? 0.2 : 0.13));
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.21);
+
+          if (isVole) {
+            const chime = this.ctx.createOscillator();
+            const cGain = this.ctx.createGain();
+            chime.type = 'sine';
+            chime.frequency.setValueAtTime(587.33, now);
+            chime.frequency.exponentialRampToValueAtTime(880, now + 0.18);
+            cGain.gain.setValueAtTime(0.18, now);
+            cGain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+            chime.connect(cGain);
+            cGain.connect(this.ctx.destination);
+            chime.start(now);
+            chime.stop(now + 0.21);
+          }
+        }
+        playWhoosh() {
+          if (this.muted) return;
+          this.init();
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(260, now);
+          osc.frequency.exponentialRampToValueAtTime(110, now + 0.11);
+          gain.gain.setValueAtTime(0.1, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.13);
+        }
+        playWarningBeep() {
+          if (this.muted) return;
+          this.init();
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(740, now);
+          osc.frequency.setValueAtTime(580, now + 0.09);
+          gain.gain.setValueAtTime(0.09, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.19);
+        }
+        playStageUp() {
+          if (this.muted) return;
+          this.init();
+          if (!this.ctx) return;
+          const notes = [523.25, 659.25, 783.99, 1046.5];
+          notes.forEach((freq, i) => {
+            const now = this.ctx.currentTime + i * 0.08;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, now);
+            gain.gain.setValueAtTime(0.2, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.3);
+          });
+        }
+        playGameOver() {
+          if (this.muted) return;
+          this.init();
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime;
+          const whistle = this.ctx.createOscillator();
+          const wGain = this.ctx.createGain();
+          whistle.type = 'sine';
+          whistle.frequency.setValueAtTime(2850, now);
+          whistle.frequency.setValueAtTime(2720, now + 0.08);
+          whistle.frequency.setValueAtTime(2850, now + 0.16);
+          wGain.gain.setValueAtTime(0.14, now);
+          wGain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+          whistle.connect(wGain);
+          wGain.connect(this.ctx.destination);
+          whistle.start(now);
+          whistle.stop(now + 0.44);
+        }
+      }
+
+      const sound = new SoundEngine();
+
+      // =========================================================
+      // 3. KAYIT VE ADMIN AYARLARI (LOCALSTORAGE)
+      // =========================================================
+      let saveData = {
+        bestScore: 0,
+        selectedStadiumIndex: 0,
+        selectedClub: 'kartal',
+        selectedBoot: 'kartal_pro',
+        isSupporter: false,
+        supporterAmount: 0,
+        unlockAllBoots: false,
+        customClubEmblems: {},
+        customBootEmblems: {},
+        adminPin: '1903',
+        gravityMult: 1.0,
+        kickMult: 1.0,
+        obstacleSpeedMult: 1.0,
+        obstaclesEnabled: true,
+        godMode: false,
+        showSupportBanner: true,
+        supportModalTitle: '☕ İsteğe Bağlı Destek Paketi',
+        supportLinkUrl: SUPPORT_LINK
+      };
+
+      const loadedImageCache = {};
+
+      function loadSave() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            saveData = {
+              ...saveData,
+              ...parsed,
+              customClubEmblems: parsed.customClubEmblems || {},
+              customBootEmblems: parsed.customBootEmblems || {}
+            };
+          }
+        } catch (e) {
+          console.warn('Kayıt yüklenemedi:', e);
+        }
+      }
+
+      function persistSave() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData));
+        } catch (e) {
+          showToast('⚠️ Depolama alanı dolu!');
+        }
+      }
+
+      function getCachedImage(dataUrl) {
+        if (!dataUrl) return null;
+        if (loadedImageCache[dataUrl]) {
+          return loadedImageCache[dataUrl].complete ? loadedImageCache[dataUrl] : null;
+        }
+        const img = new Image();
+        img.src = dataUrl;
+        loadedImageCache[dataUrl] = img;
+        return null;
+      }
+
+      loadSave();
+
+      // =========================================================
+      // 4. DOM REFERANSLARI VE TOAST
+      // =========================================================
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+      const customEmblemInput = document.getElementById('customEmblemInput');
+
+      const hudScore = document.getElementById('hudScore');
+      const hudBest = document.getElementById('hudBest');
+      const hudStage = document.getElementById('hudStage');
+      const hudVersionBadge = document.getElementById('hudVersionBadge');
+      const hudSupporterBadge = document.getElementById('hudSupporterBadge');
+      const btnSound = document.getElementById('btnSound');
+      const btnOpenMenu = document.getElementById('btnOpenMenu');
+
+      const regionBanner = document.getElementById('regionBanner');
+      const regionSub = document.getElementById('regionSub');
+      const regionName = document.getElementById('regionName');
+      const obstacleLabel = document.getElementById('obstacleLabel');
+
+      const menuOverlay = document.getElementById('menuOverlay');
+      const menuVersionBadge = document.getElementById('menuVersionBadge');
+      const menuSupportBanner = document.getElementById('menuSupportBanner');
+      const bannerSupportTitle = document.getElementById('bannerSupportTitle');
+      const bannerSupportDesc = document.getElementById('bannerSupportDesc');
+      const btnOpenSupport = document.getElementById('btnOpenSupport');
+
+      const stadiumsGrid = document.getElementById('stadiumsGrid');
+      const selectedStadiumLabel = document.getElementById('selectedStadiumLabel');
+      const clubsGrid = document.getElementById('clubsGrid');
+      const selectedClubLabel = document.getElementById('selectedClubLabel');
+      const shoesGrid = document.getElementById('shoesGrid');
+      const menuBestScore = document.getElementById('menuBestScore');
+      const btnStartGame = document.getElementById('btnStartGame');
+
+      const supportOverlay = document.getElementById('supportOverlay');
+      const supportModalHeading = document.getElementById('supportModalHeading');
+      const btnCloseSupport = document.getElementById('btnCloseSupport');
+      const tiersGrid = document.getElementById('tiersGrid');
+      const customAmountInput = document.getElementById('customAmountInput');
+      const externalSupportAnchor = document.getElementById('externalSupportAnchor');
+      const btnActivateSupporter = document.getElementById('btnActivateSupporter');
+      const btnContinueFree = document.getElementById('btnContinueFree');
+
+      const adminOverlay = document.getElementById('adminOverlay');
+      const btnCloseAdmin = document.getElementById('btnCloseAdmin');
+      const secretAdminTrigger = document.getElementById('secretAdminTrigger');
+      const adminPinView = document.getElementById('adminPinView');
+      const adminDashboardView = document.getElementById('adminDashboardView');
+      const adminPinInput = document.getElementById('adminPinInput');
+      const btnUnlockAdmin = document.getElementById('btnUnlockAdmin');
+
+      const gameOverOverlay = document.getElementById('gameOverOverlay');
+      const gameOverReason = document.getElementById('gameOverReason');
+      const endScore = document.getElementById('endScore');
+      const endBest = document.getElementById('endBest');
+      const endStage = document.getElementById('endStage');
+      const unlockNotice = document.getElementById('unlockNotice');
+      const btnBackMenu = document.getElementById('btnBackMenu');
+      const btnRestart = document.getElementById('btnRestart');
+      const toastMsg = document.getElementById('toastMsg');
+
+      let toastTimer = null;
+      function showToast(msg) {
+        toastMsg.textContent = msg;
+        toastMsg.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastMsg.classList.remove('show'), 2500);
+      }
+
+      // =========================================================
+      // 5. ÖZGÜN VEKTÖREL ARMALAR (MENÜ SVG + SAHADA CANVAS)
+      // =========================================================
+      function getEmblemSVG(type, primary, secondary, customUrl) {
+        if (customUrl) {
+          return `<img src="${customUrl}" alt="Özel Arma" style="width:100%;height:100%;object-fit:contain;border-radius:50%;background:rgba(255,255,255,0.1);padding:2px;" />`;
+        }
+        let inner = '';
+        if (type === 'eagle') {
+          inner = `<path d="M12 20 L20 14 L28 20 L24 27 L20 23 L16 27 Z" fill="${secondary}"/><circle cx="20" cy="13" r="2.2" fill="#38bdf8"/>`;
+        } else if (type === 'lion') {
+          inner = `<polygon points="20,10 23,16 29,16 24,20 26,26 20,22 14,26 16,20 11,16 17,16" fill="${secondary}"/>`;
+        } else if (type === 'canary') {
+          inner = `<path d="M13 22 Q20 11 28 18 Q23 25 13 22 Z" fill="${secondary}"/><circle cx="23" cy="17" r="1.5" fill="${primary}"/>`;
+        } else if (type === 'storm') {
+          inner = `<polygon points="21,10 14,21 20,21 18,30 26,18 20,18" fill="${secondary}"/>`;
+        } else if (type === 'owl') {
+          inner = `<circle cx="16.5" cy="19" r="3" fill="${secondary}"/><circle cx="23.5" cy="19" r="3" fill="${secondary}"/><circle cx="16.5" cy="19" r="1.2" fill="${primary}"/><circle cx="23.5" cy="19" r="1.2" fill="${primary}"/>`;
+        } else if (type === 'crown') {
+          inner = `<path d="M12 25 L14 14 L18 19 L20 13 L22 19 L26 14 L28 25 Z" fill="${secondary}"/>`;
+        } else if (type === 'star') {
+          inner = `<polygon points="20,10 22.5,16.5 29.5,17 24,21.5 25.8,28.5 20,24.5 14.2,28.5 16,21.5 10.5,17 17.5,16.5" fill="${secondary}"/>`;
+        } else {
+          inner = `<path d="M14 14 H26 V21 C26 25 20 28 20 28 C20 28 14 25 14 21 Z" fill="${secondary}"/>`;
+        }
+        return `
+          <svg viewBox="0 0 40 40" width="34" height="34" xmlns="http://www.w3.org/2000/svg">
+            <path d="M20 3 L34 9 V20 C34 29 20 37 20 37 C20 37 6 29 6 20 V9 Z" fill="${primary}" stroke="${secondary}" stroke-width="2.2"/>
+            ${inner}
+          </svg>
+        `;
+      }
+
+      function createBootPreviewSVG(boot, customBootUrl) {
+        const emblemMarkup = customBootUrl
+          ? `<image href="${customBootUrl}" x="48" y="21" width="18" height="18" preserveAspectRatio="xMidYMid slice" />`
+          : `<circle cx="57" cy="30" r="7.5" fill="${boot.stripe}" stroke="${boot.main}" stroke-width="1.5"/>
+             <circle cx="57" cy="30" r="3" fill="${boot.main}"/>`;
+
+        return `
+          <svg width="80" height="42" viewBox="0 0 120 68" xmlns="http://www.w3.org/2000/svg">
+            <g transform="translate(8, 6)">
+              <rect x="14" y="46" width="6" height="8" rx="2" fill="${boot.studs}"/>
+              <rect x="36" y="46" width="6" height="8" rx="2" fill="${boot.studs}"/>
+              <rect x="64" y="46" width="6" height="8" rx="2" fill="${boot.studs}"/>
+              <rect x="86" y="46" width="6" height="8" rx="2" fill="${boot.studs}"/>
+              <path d="M8 42 Q52 46 98 42 L95 48 Q52 51 10 48 Z" fill="${boot.sole}"/>
+              <path d="M10 42 L14 14 Q26 18 38 14 L52 24 Q82 25 99 35 Q103 40 98 42 Z" fill="${boot.main}" stroke="rgba(255,255,255,0.28)" stroke-width="1.5"/>
+              <path d="M24 38 Q48 27 78 33 L68 40 Q45 36 28 42 Z" fill="${boot.stripe}" opacity="0.85"/>
+              ${emblemMarkup}
+            </g>
+          </svg>
+        `;
+      }
+
+      function drawEmblemOnCanvas(ctx, x, y, radius, type, primary, secondary, customUrl) {
+        const customImg = getCachedImage(customUrl);
+        ctx.save();
+        ctx.translate(x, y);
+
+        if (customImg) {
+          ctx.beginPath();
+          ctx.arc(0, 0, radius, 0, Math.PI * 2);
+          ctx.clip();
+          ctx.drawImage(customImg, -radius, -radius, radius * 2, radius * 2);
+          ctx.restore();
+          return;
+        }
+
+        ctx.fillStyle = primary;
+        ctx.strokeStyle = secondary;
+        ctx.lineWidth = Math.max(1.2, radius * 0.16);
+        ctx.beginPath();
+        ctx.arc(0, 0, radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = secondary;
+        if (type === 'eagle') {
+          ctx.beginPath();
+          ctx.moveTo(-radius * 0.6, radius * 0.1);
+          ctx.lineTo(0, -radius * 0.45);
+          ctx.lineTo(radius * 0.6, radius * 0.1);
+          ctx.lineTo(radius * 0.3, radius * 0.45);
+          ctx.lineTo(0, radius * 0.18);
+          ctx.lineTo(-radius * 0.3, radius * 0.45);
+          ctx.closePath();
+          ctx.fill();
+        } else if (type === 'storm') {
+          ctx.beginPath();
+          ctx.moveTo(radius * 0.12, -radius * 0.55);
+          ctx.lineTo(-radius * 0.35, radius * 0.05);
+          ctx.lineTo(0, radius * 0.05);
+          ctx.lineTo(-radius * 0.15, radius * 0.58);
+          ctx.lineTo(radius * 0.38, -radius * 0.05);
+          ctx.lineTo(0, -radius * 0.05);
+          ctx.closePath();
+          ctx.fill();
+        } else if (type === 'crown') {
+          ctx.beginPath();
+          ctx.moveTo(-radius * 0.5, radius * 0.35);
+          ctx.lineTo(-radius * 0.45, -radius * 0.3);
+          ctx.lineTo(-radius * 0.15, 0);
+          ctx.lineTo(0, -radius * 0.42);
+          ctx.lineTo(radius * 0.15, 0);
+          ctx.lineTo(radius * 0.45, -radius * 0.3);
+          ctx.lineTo(radius * 0.5, radius * 0.35);
+          ctx.closePath();
+          ctx.fill();
+        } else if (type === 'owl') {
+          ctx.beginPath();
+          ctx.arc(-radius * 0.26, 0, radius * 0.24, 0, Math.PI * 2);
+          ctx.arc(radius * 0.26, 0, radius * 0.24, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.beginPath();
+          for (let i = 0; i < 5; i++) {
+            const outerA = (i * Math.PI * 2) / 5 - Math.PI / 2;
+            const innerA = outerA + Math.PI / 5;
+            const ox = Math.cos(outerA) * radius * 0.56;
+            const oy = Math.sin(outerA) * radius * 0.56;
+            const ix = Math.cos(innerA) * radius * 0.24;
+            const iy = Math.sin(innerA) * radius * 0.24;
+            if (i === 0) ctx.moveTo(ox, oy);
+            else ctx.lineTo(ox, oy);
+            ctx.lineTo(ix, iy);
+          }
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        ctx.restore();
+      }
+
+      // =========================================================
+      // 6. ÖZEL PNG/SVG/JPG ARMA YÜKLEME
+      // =========================================================
+      let pendingUploadTarget = null;
+
+      function openEmblemUploader(kind, id) {
+        pendingUploadTarget = { kind, id };
+        customEmblemInput.value = '';
+        customEmblemInput.click();
+      }
+
+      customEmblemInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file || !pendingUploadTarget) return;
+
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            const offscreen = document.createElement('canvas');
+            offscreen.width = 128;
+            offscreen.height = 128;
+            const octx = offscreen.getContext('2d');
+            const scale = Math.min(120 / img.width, 120 / img.height);
+            const dw = img.width * scale;
+            const dh = img.height * scale;
+            octx.drawImage(img, (128 - dw) / 2, (128 - dh) / 2, dw, dh);
+
+            const optimizedDataUrl = offscreen.toDataURL('image/png');
+            if (pendingUploadTarget.kind === 'club') {
+              saveData.customClubEmblems[pendingUploadTarget.id] = optimizedDataUrl;
+            } else {
+              saveData.customBootEmblems[pendingUploadTarget.id] = optimizedDataUrl;
+            }
+            getCachedImage(optimizedDataUrl);
+            persistSave();
+            renderMenuSelections();
+            showToast('✅ Özel arma yüklendi ve kaydedildi!');
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+
+      // =========================================================
+      // 7. MENÜ VE DESTEK ARAYÜZÜ OLUŞTURMA
+      // =========================================================
+      function syncSupporterAndStoreUI() {
+        externalSupportAnchor.href = saveData.supportLinkUrl || SUPPORT_LINK;
+        supportModalHeading.textContent = saveData.supportModalTitle || '☕ İsteğe Bağlı Destek Paketi';
+
+        if (saveData.showSupportBanner) {
+          menuSupportBanner.classList.remove('hidden');
+        } else {
+          menuSupportBanner.classList.add('hidden');
+        }
+
+        if (saveData.isSupporter) {
+          hudSupporterBadge.textContent = '⭐ DESTEKÇİ (+2x)';
+          menuVersionBadge.textContent = 'v2.6 • 10 STADYUM ⭐';
+          menuVersionBadge.classList.add('supporter');
+          bannerSupportTitle.textContent = `⭐ Destekçi Rozeti Aktif (${saveData.supporterAmount > 0 ? saveData.supporterAmount + '₺ Katkı' : 'Teşekkürler'})`;
+          bannerSupportDesc.textContent = 'Desteğin için teşekkürler! Altın krampon aurası, tüm kramponlar ve +2x Destekçi Puan Bonusu aktif.';
+        } else {
+          hudSupporterBadge.textContent = '☕ Destek Ol';
+          menuVersionBadge.textContent = 'v2.6 • 10 STADYUM';
+          menuVersionBadge.classList.remove('supporter');
+          bannerSupportTitle.textContent = '☕ İsteğe Bağlı Destek Paketi (Oyun Tamamen Ücretsizdir)';
+          bannerSupportDesc.innerHTML = 'Oyunun tüm bölümleri %100 ücretsizdir! Dilersen geliştiriciye gönlünden kopan bir destek (0₺, 5₺, 15₺, 30₺) bırakıp <strong>⭐ Destekçi Rozeti & +2x Puan Bonusu</strong> açabilirsin.';
+        }
+      }
+
+      function renderMenuSelections() {
+        syncSupporterAndStoreUI();
+        hudBest.textContent = saveData.bestScore;
+        menuBestScore.textContent = saveData.bestScore;
+
+        // 1. 10 Başlangıç Stadyumu Seçici
+        stadiumsGrid.innerHTML = '';
+        STADIUMS.forEach((stad, idx) => {
+          const isSelected = saveData.selectedStadiumIndex === idx;
+          if (isSelected) selectedStadiumLabel.textContent = stad.shortName;
+
+          const card = document.createElement('div');
+          card.className = 'stadium-card' + (isSelected ? ' selected' : '');
+          card.innerHTML = `
+            <div class="stadium-swatch" style="background:linear-gradient(90deg, ${stad.skyBottom}, ${stad.pitchTop});"></div>
+            <div class="stadium-num">STADYUM ${stad.num}</div>
+            <div class="stadium-name">${stad.name}</div>
+            <div class="stadium-pts">${stad.minScore === 0 ? 'Başlangıç (0+)' : stad.minScore + '+ Puan Rotasyonu'}</div>
+          `;
+          card.addEventListener('click', () => {
+            saveData.selectedStadiumIndex = idx;
+            currentRegionIndex = idx;
+            hudStage.textContent = stad.shortName;
+            persistSave();
+            renderMenuSelections();
+          });
+          stadiumsGrid.appendChild(card);
+        });
+
+        // 2. Kulüpler
+        clubsGrid.innerHTML = '';
+        CLUBS.forEach(club => {
+          const isSelected = saveData.selectedClub === club.id;
+          if (isSelected) selectedClubLabel.textContent = club.name;
+          const customUrl = saveData.customClubEmblems[club.id];
+
+          const el = document.createElement('div');
+          el.className = 'club-item' + (isSelected ? ' selected' : '');
+          el.innerHTML = `
+            <div class="club-top">
+              <div class="club-crest-wrap">
+                ${getEmblemSVG(club.emblemType, club.primary, club.secondary, customUrl)}
+              </div>
+              <div class="club-info">
+                <div class="club-name">${club.name}</div>
+                <div class="club-tag">${club.motto}</div>
+              </div>
+            </div>
+            <div class="upload-row">
+              <button type="button" class="upload-badge-btn" data-upload-club="${club.id}">🖼️ Özel Arma Yükle</button>
+              ${customUrl ? `<button type="button" class="clear-badge-btn" data-clear-club="${club.id}" title="Varsayılana Dön">✕</button>` : ''}
+            </div>
+          `;
+
+          el.addEventListener('click', (e) => {
+            if (e.target.closest('button')) return;
+            saveData.selectedClub = club.id;
+            persistSave();
+            renderMenuSelections();
+          });
+
+          el.querySelector('[data-upload-club]').addEventListener('click', (e) => {
+            e.stopPropagation();
+            openEmblemUploader('club', club.id);
+          });
+
+          const clrBtn = el.querySelector('[data-clear-club]');
+          if (clrBtn) {
+            clrBtn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              delete saveData.customClubEmblems[club.id];
+              persistSave();
+              renderMenuSelections();
+              showToast('Varsayılan takım armasına dönüldü.');
+            });
+          }
+
+          clubsGrid.appendChild(el);
+        });
+
+        // 3. Kramponlar
+        shoesGrid.innerHTML = '';
+        BOOTS.forEach(bootItem => {
+          const unlocked = saveData.isSupporter || saveData.unlockAllBoots || saveData.bestScore >= bootItem.req;
+          const isSelected = saveData.selectedBoot === bootItem.id && unlocked;
+          const customBootUrl = saveData.customBootEmblems[bootItem.id];
+
+          const el = document.createElement('div');
+          el.className = 'shoe-card' + (isSelected ? ' selected' : '') + (!unlocked ? ' locked' : '');
+          el.innerHTML = `
+            <div class="shoe-preview-wrap">
+              ${createBootPreviewSVG(bootItem, customBootUrl)}
+            </div>
+            <div class="shoe-name">${bootItem.name}</div>
+            <div class="shoe-req ${unlocked ? 'unlocked' : ''}">
+              ${unlocked ? (isSelected ? '✓ Seçili' : 'Açık') : '🔒 ' + bootItem.req + ' Puan'}
+            </div>
+            <div class="upload-row">
+              <button type="button" class="upload-badge-btn" data-upload-boot="${bootItem.id}">🖼️ Özel Arma</button>
+              ${customBootUrl ? `<button type="button" class="clear-badge-btn" data-clear-boot="${bootItem.id}" title="Sıfırla">✕</button>` : ''}
+            </div>
+          `;
+
+          el.addEventListener('click', (e) => {
+            if (e.target.closest('button')) return;
+            if (!unlocked) {
+              showToast(`🔒 Bu krampon ${bootItem.req} puanda açılır!`);
+              return;
+            }
+            saveData.selectedBoot = bootItem.id;
+            persistSave();
+            renderMenuSelections();
+          });
+
+          el.querySelector('[data-upload-boot]').addEventListener('click', (e) => {
+            e.stopPropagation();
+            openEmblemUploader('boot', bootItem.id);
+          });
+
+          const clrBootBtn = el.querySelector('[data-clear-boot]');
+          if (clrBootBtn) {
+            clrBootBtn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              delete saveData.customBootEmblems[bootItem.id];
+              persistSave();
+              renderMenuSelections();
+              showToast('Varsayılan krampon armasına dönüldü.');
+            });
+          }
+
+          shoesGrid.appendChild(el);
+        });
+      }
+
+      // Destek Modalı Olayları
+      btnOpenSupport.addEventListener('click', () => supportOverlay.classList.remove('hidden'));
+      hudSupporterBadge.addEventListener('click', () => supportOverlay.classList.remove('hidden'));
+      btnCloseSupport.addEventListener('click', () => supportOverlay.classList.add('hidden'));
+
+      tiersGrid.querySelectorAll('.tier-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          tiersGrid.querySelectorAll('.tier-btn').forEach(b => b.classList.remove('selected'));
+          btn.classList.add('selected');
+          customAmountInput.value = btn.getAttribute('data-amount');
+        });
+      });
+
+      customAmountInput.addEventListener('input', () => {
+        tiersGrid.querySelectorAll('.tier-btn').forEach(b => b.classList.remove('selected'));
+      });
+
+      btnActivateSupporter.addEventListener('click', () => {
+        const amt = Math.max(0, parseInt(customAmountInput.value || '5', 10));
+        saveData.isSupporter = true;
+        saveData.supporterAmount = amt;
+        persistSave();
+        renderMenuSelections();
+        supportOverlay.classList.add('hidden');
+        sound.playStageUp();
+        showToast('⭐ Destekçi Rozeti & +2x Puan Bonusu aktifleştirildi!');
+      });
+
+      btnContinueFree.addEventListener('click', () => {
+        supportOverlay.classList.add('hidden');
+        showToast('⚽ Ücretsiz sürümle oyuna devam ediliyor!');
+      });
+
+      // =========================================================
+      // 8. GİZLİ ADMIN PANELİ (PIN: 1903)
+      // =========================================================
+      let badgeClickCount = 0;
+      let badgeClickTimer = null;
+
+      function handleSecretBadgeTap() {
+        badgeClickCount++;
+        clearTimeout(badgeClickTimer);
+        badgeClickTimer = setTimeout(() => { badgeClickCount = 0; }, 1600);
+        if (badgeClickCount >= 5) {
+          badgeClickCount = 0;
+          openAdminModal();
+        }
+      }
+
+      menuVersionBadge.addEventListener('click', handleSecretBadgeTap);
+      hudVersionBadge.addEventListener('click', handleSecretBadgeTap);
+      secretAdminTrigger.addEventListener('click', openAdminModal);
+
+      window.addEventListener('keydown', (e) => {
+        if (e.ctrlKey && e.shiftKey && (e.key === 'A' || e.key === 'a')) {
+          e.preventDefault();
+          openAdminModal();
+        }
+      });
+
+      function openAdminModal() {
+        adminPinInput.value = '';
+        adminPinView.style.display = 'flex';
+        adminDashboardView.style.display = 'none';
+        adminOverlay.classList.remove('hidden');
+        setTimeout(() => adminPinInput.focus(), 60);
+      }
+
+      btnCloseAdmin.addEventListener('click', () => adminOverlay.classList.add('hidden'));
+
+      function verifyAdminPin() {
+        const entered = adminPinInput.value.trim();
+        if (entered === saveData.adminPin || entered === 'admin') {
+          adminPinView.style.display = 'none';
+          adminDashboardView.style.display = 'block';
+          syncAdminUI();
+          showToast('🛡️ Yönetici Paneli açıldı!');
+        } else {
+          showToast('❌ Hatalı PIN!');
+        }
+      }
+
+      btnUnlockAdmin.addEventListener('click', verifyAdminPin);
+      adminPinInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') verifyAdminPin();
+      });
+
+      // Sekme Geçişleri
+      document.querySelectorAll('.admin-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.admin-tab-btn').forEach(b => b.classList.remove('active'));
+          document.querySelectorAll('.admin-pane').forEach(p => p.classList.remove('active'));
+          btn.classList.add('active');
+          document.getElementById(btn.getAttribute('data-tab')).classList.add('active');
+        });
+      });
+
+      // Admin Kontrolleri
+      const admSupporterStatus = document.getElementById('admSupporterStatus');
+      const admToggleSupporter = document.getElementById('admToggleSupporter');
+      const admToggleGod = document.getElementById('admToggleGod');
+      const admBestInput = document.getElementById('admBestInput');
+      const rngGravMult = document.getElementById('rngGravMult');
+      const lblGravMult = document.getElementById('lblGravMult');
+      const rngKickMult = document.getElementById('rngKickMult');
+      const lblKickMult = document.getElementById('lblKickMult');
+      const rngObsMult = document.getElementById('rngObsMult');
+      const lblObsMult = document.getElementById('lblObsMult');
+      const admToggleObstacles = document.getElementById('admToggleObstacles');
+      const adminTeleportGrid = document.getElementById('adminTeleportGrid');
+      const admToggleSupportBanner = document.getElementById('admToggleSupportBanner');
+      const admSupportTitleInput = document.getElementById('admSupportTitleInput');
+      const admSupportLinkInput = document.getElementById('admSupportLinkInput');
+      const admJsonArea = document.getElementById('admJsonArea');
+
+      function syncAdminUI() {
+        admSupporterStatus.textContent = `Durum: ${saveData.isSupporter ? 'AKTİF (+2x Bonus)' : 'Kapalı'}`;
+        admToggleGod.textContent = `🛡️ God Mode: ${saveData.godMode ? 'AÇIK' : 'KAPALI'}`;
+        admBestInput.value = saveData.bestScore;
+
+        rngGravMult.value = saveData.gravityMult;
+        lblGravMult.textContent = `${saveData.gravityMult.toFixed(2)}x`;
+        rngKickMult.value = saveData.kickMult;
+        lblKickMult.textContent = `${saveData.kickMult.toFixed(2)}x`;
+        rngObsMult.value = saveData.obstacleSpeedMult;
+        lblObsMult.textContent = `${saveData.obstacleSpeedMult.toFixed(2)}x`;
+
+        admToggleObstacles.textContent = `🚧 Engeller: ${saveData.obstaclesEnabled ? 'AÇIK' : 'KAPALI'}`;
+        admToggleSupportBanner.textContent = `👁️ Şerit: ${saveData.showSupportBanner ? 'GÖRÜNÜR' : 'GİZLİ'}`;
+        admSupportTitleInput.value = saveData.supportModalTitle;
+        admSupportLinkInput.value = saveData.supportLinkUrl;
+        admJsonArea.value = JSON.stringify(saveData, null, 2);
+
+        adminTeleportGrid.innerHTML = '';
+        STADIUMS.forEach((stad, idx) => {
+          const b = document.createElement('button');
+          b.className = 'teleport-btn';
+          b.textContent = `🏟️ ${stad.num}. ${stad.name}`;
+          b.addEventListener('click', () => {
+            saveData.selectedStadiumIndex = idx;
+            currentRegionIndex = idx;
+            hudStage.textContent = stad.shortName;
+            persistSave();
+            renderMenuSelections();
+            showRegionBanner(stad);
+            sound.playStageUp();
+            showToast(`🚀 ${stad.name} sahasına ışınlanıldı!`);
+          });
+          adminTeleportGrid.appendChild(b);
+        });
+      }
+
+      document.getElementById('admUnlockAllBoots').addEventListener('click', () => {
+        saveData.unlockAllBoots = true;
+        persistSave();
+        renderMenuSelections();
+        showToast('🔓 Tüm 8 krampon kilidi açıldı!');
+      });
+
+      document.getElementById('admLockBootsByScore').addEventListener('click', () => {
+        saveData.unlockAllBoots = false;
+        persistSave();
+        renderMenuSelections();
+        showToast('🔒 Krampon kilitleri rekor puana bağlandı.');
+      });
+
+      admToggleSupporter.addEventListener('click', () => {
+        saveData.isSupporter = !saveData.isSupporter;
+        persistSave();
+        renderMenuSelections();
+        syncAdminUI();
+        showToast(saveData.isSupporter ? '⭐ Destekçi Modu Açıldı!' : 'Destekçi Modu Kapatıldı.');
+      });
+
+      admToggleGod.addEventListener('click', () => {
+        saveData.godMode = !saveData.godMode;
+        persistSave();
+        syncAdminUI();
+        showToast(saveData.godMode ? '🛡️ Ölümsüzlük (God Mode) AKTİF!' : 'God Mode kapatıldı.');
+      });
+
+      document.getElementById('admSetBest').addEventListener('click', () => {
+        saveData.bestScore = Math.max(0, parseInt(admBestInput.value || '0', 10));
+        persistSave();
+        renderMenuSelections();
+        syncAdminUI();
+        showToast(`💾 Rekor ${saveData.bestScore} olarak kaydedildi.`);
+      });
+
+      document.querySelectorAll('[data-add-score]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const add = parseInt(btn.getAttribute('data-add-score'), 10);
+          score += add;
+          hudScore.textContent = score;
+          checkRegionProgression();
+          showToast(`⚡ +${add} test puanı eklendi (Skor: ${score})`);
+        });
+      });
+
+      document.getElementById('admResetAll').addEventListener('click', () => {
+        localStorage.removeItem(STORAGE_KEY);
+        location.reload();
+      });
+
+      rngGravMult.addEventListener('input', () => {
+        saveData.gravityMult = parseFloat(rngGravMult.value);
+        lblGravMult.textContent = `${saveData.gravityMult.toFixed(2)}x`;
+        persistSave();
+      });
+
+      rngKickMult.addEventListener('input', () => {
+        saveData.kickMult = parseFloat(rngKickMult.value);
+        lblKickMult.textContent = `${saveData.kickMult.toFixed(2)}x`;
+        persistSave();
+      });
+
+      rngObsMult.addEventListener('input', () => {
+        saveData.obstacleSpeedMult = parseFloat(rngObsMult.value);
+        lblObsMult.textContent = `${saveData.obstacleSpeedMult.toFixed(2)}x`;
+        persistSave();
+      });
+
+      admToggleObstacles.addEventListener('click', () => {
+        saveData.obstaclesEnabled = !saveData.obstaclesEnabled;
+        if (!saveData.obstaclesEnabled) obstacles = [];
+        persistSave();
+        syncAdminUI();
+      });
+
+      admToggleSupportBanner.addEventListener('click', () => {
+        saveData.showSupportBanner = !saveData.showSupportBanner;
+        persistSave();
+        renderMenuSelections();
+        syncAdminUI();
+      });
+
+      document.getElementById('admSaveStoreSettings').addEventListener('click', () => {
+        saveData.supportModalTitle = admSupportTitleInput.value.trim() || '☕ İsteğe Bağlı Destek Paketi';
+        saveData.supportLinkUrl = admSupportLinkInput.value.trim() || SUPPORT_LINK;
+        persistSave();
+        renderMenuSelections();
+        showToast('💾 Mağaza & destek ayarları güncellendi!');
+      });
+
+      document.getElementById('admExportJson').addEventListener('click', () => {
+        const jsonStr = JSON.stringify(saveData, null, 2);
+        admJsonArea.value = jsonStr;
+        if (navigator.clipboard) navigator.clipboard.writeText(jsonStr).catch(() => {});
+        showToast('📤 Ayarlar JSON olarak dışa aktarıldı!');
+      });
+
+      document.getElementById('admImportJson').addEventListener('click', () => {
+        try {
+          const parsed = JSON.parse(admJsonArea.value);
+          saveData = { ...saveData, ...parsed };
+          persistSave();
+          renderMenuSelections();
+          syncAdminUI();
+          showToast('📥 JSON ayarları başarıyla yüklendi!');
+        } catch (e) {
+          showToast('❌ Geçersiz JSON formatı!');
+        }
+      });
+
+      document.getElementById('admSaveNewPin').addEventListener('click', () => {
+        const np = document.getElementById('admNewPinInput').value.trim();
+        if (np.length >= 3) {
+          saveData.adminPin = np;
+          persistSave();
+          document.getElementById('admNewPinInput').value = '';
+          showToast('🔑 Admin PIN güncellendi!');
+        } else {
+          showToast('⚠️ PIN en az 3 karakter olmalı.');
+        }
+      });
+
+      // =========================================================
+      // 9. OYUN FİZİĞİ VE STADYUM İLERLEME SİSTEMİ
+      // =========================================================
+      let width = 0;
+      let height = 0;
+      let groundY = 0;
+
+      let gameState = 'MENU';
+      let score = 0;
+      let startScoreOffset = 0;
+      let currentRegionIndex = saveData.selectedStadiumIndex || 0;
+      let screenShake = 0;
+      let bannerTimeout = null;
+      let obstacleWarnTimeout = null;
+      let animTime = 0;
+
+      let stars = [];
+      let weatherParticles = [];
+      let impactParticles = [];
+      let floatingTexts = [];
+      let obstacles = [];
+      let nextObstacleScore = 5;
+
+      const boot = {
+        x: 0,
+        y: 0,
+        targetX: 0,
+        targetY: 0,
+        vx: 0,
+        vy: 0,
+        width: 118,
+        height: 48,
+        angle: 0,
+        kickTimer: 0,
+        kickDuration: 14,
+        shockwave: 0
+      };
+
+      const ball = {
+        x: 0,
+        y: 0,
+        vx: 0,
+        vy: 0,
+        radius: 27,
+        rotation: 0,
+        vRot: 0,
+        trail: [],
+        hitCooldown: 0
+      };
+
+      function resizeCanvas() {
+        width = canvas.width = window.innerWidth;
+        height = canvas.height = window.innerHeight;
+        groundY = height - Math.max(68, height * 0.11);
+
+        const scale = Math.min(1.15, Math.max(0.78, width / 900));
+        boot.width = Math.round(120 * scale);
+        boot.height = Math.round(48 * scale);
+        ball.radius = Math.round(27 * scale);
+
+        if (gameState === 'MENU') {
+          boot.x = boot.targetX = width * 0.5;
+          boot.y = boot.targetY = groundY - 50;
+          ball.x = width * 0.5;
+          ball.y = height * 0.35;
+        }
+        initDecorParticles();
+      }
+
+      function initDecorParticles() {
+        stars = [];
+        for (let i = 0; i < 95; i++) {
+          stars.push({
+            x: Math.random() * width,
+            y: Math.random() * (groundY * 0.88),
+            size: Math.random() * 2.3 + 0.6,
+            phase: Math.random() * Math.PI * 2
+          });
+        }
+
+        weatherParticles = [];
+        for (let i = 0; i < 55; i++) {
+          weatherParticles.push({
+            x: Math.random() * width,
+            y: Math.random() * groundY,
+            vx: (Math.random() - 0.5) * 1.6,
+            vy: Math.random() * 2.2 + 0.8,
+            size: Math.random() * 3.5 + 1.5,
+            phase: Math.random() * Math.PI * 2
+          });
+        }
+      }
+
+      window.addEventListener('resize', resizeCanvas);
+      resizeCanvas();
+
+      function updatePointer(clientX, clientY) {
+        boot.targetX = Math.max(boot.width * 0.45, Math.min(width - boot.width * 0.45, clientX));
+        const minY = height * 0.36;
+        const maxY = groundY - 12;
+        boot.targetY = Math.max(minY, Math.min(maxY, clientY));
+      }
+
+      function triggerVoleKick() {
+        if (gameState !== 'PLAYING') return;
+        if (boot.kickTimer <= 0) {
+          boot.kickTimer = boot.kickDuration;
+          boot.shockwave = 1;
+          sound.playWhoosh();
+        }
+      }
+
+      canvas.addEventListener('mousemove', (e) => updatePointer(e.clientX, e.clientY));
+      canvas.addEventListener('mousedown', (e) => {
+        if (e.button === 0) {
+          updatePointer(e.clientX, e.clientY);
+          triggerVoleKick();
+        }
+      });
+
+      canvas.addEventListener('touchstart', (e) => {
+        if (e.touches.length > 0) {
+          updatePointer(e.touches[0].clientX, e.touches[0].clientY);
+          triggerVoleKick();
+        }
+      }, { passive: true });
+
+      canvas.addEventListener('touchmove', (e) => {
+        if (e.touches.length > 0) {
+          updatePointer(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      }, { passive: true });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'Space') {
+          if (gameState === 'PLAYING') {
+            e.preventDefault();
+            triggerVoleKick();
+          } else if (gameState === 'GAMEOVER') {
+            e.preventDefault();
+            startNewGame();
+          }
+        }
+      });
+
+      function showRegionBanner(stad) {
+        regionSub.textContent = `STADYUM ${stad.num} / 10`;
+        regionName.textContent = stad.name.toUpperCase();
+        regionBanner.classList.add('show');
+        clearTimeout(bannerTimeout);
+        bannerTimeout = setTimeout(() => regionBanner.classList.remove('show'), 2600);
+      }
+
+      function showObstacleWarning(text) {
+        obstacleLabel.textContent = text;
+        obstacleLabel.classList.add('show');
+        sound.playWarningBeep();
+        clearTimeout(obstacleWarnTimeout);
+        obstacleWarnTimeout = setTimeout(() => obstacleLabel.classList.remove('show'), 2300);
+      }
+
+      function addFloatingText(x, y, text, color = '#facc15', size = 20) {
+        floatingTexts.push({ x, y, vy: -1.8, alpha: 1, text, color, size });
+      }
+
+      function spawnBurst(x, y, colors, count = 16) {
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = Math.random() * 5.5 + 1.8;
+          impactParticles.push({
+            x,
+            y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 1.4,
+            radius: Math.random() * 3.8 + 1.8,
+            color: colors[i % colors.length],
+            alpha: 1
+          });
+        }
+      }
+
+      function spawnObstacle() {
+        if (!saveData.obstaclesEnabled) return;
+        const types = ['cone'];
+        if (score >= 12) types.push('barrier');
+        if (score >= 22) types.push('hurdle');
+
+        const type = types[Math.floor(Math.random() * types.length)];
+        const fromLeft = Math.random() < 0.5;
+        const speedBase = (1.4 + Math.min(2.0, score * 0.025)) * saveData.obstacleSpeedMult;
+        const vx = fromLeft ? speedBase : -speedBase;
+
+        const obs = {
+          type,
+          x: fromLeft ? -65 : width + 65,
+          y: groundY,
+          vx,
+          w: 44,
+          h: 54,
+          bobPhase: Math.random() * Math.PI * 2
+        };
+
+        if (type === 'cone') {
+          obs.w = 42;
+          obs.h = 54;
+          obs.y = groundY - obs.h;
+          showObstacleWarning('⚠️ DİKKAT: KONİ SAHADA!');
+        } else if (type === 'barrier') {
+          obs.w = 78;
+          obs.h = 46;
+          obs.y = groundY - obs.h;
+          showObstacleWarning('🚧 BARİYER GELİYOR!');
+        } else {
+          obs.w = 74;
+          obs.h = 34;
+          obs.baseY = groundY - Math.min(240, height * 0.32);
+          obs.y = obs.baseY;
+          showObstacleWarning('⚡ HAVADA ENGEL VAR!');
+        }
+
+        obstacles.push(obs);
+      }
+
+      function startNewGame() {
+        sound.init();
+        score = 0;
+        currentRegionIndex = saveData.selectedStadiumIndex || 0;
+        startScoreOffset = currentRegionIndex * 10;
+        screenShake = 0;
+        obstacles = [];
+        impactParticles = [];
+        floatingTexts = [];
+        nextObstacleScore = 5;
+
+        const startStad = STADIUMS[currentRegionIndex];
+        hudScore.textContent = '0';
+        hudStage.textContent = startStad.shortName;
+
+        boot.x = boot.targetX = width * 0.5;
+        boot.y = boot.targetY = groundY - 40;
+        boot.vx = 0;
+        boot.vy = 0;
+        boot.kickTimer = 0;
+        boot.shockwave = 0;
+
+        ball.x = width * 0.5;
+        ball.y = Math.max(110, height * 0.24);
+        ball.vx = (Math.random() - 0.5) * 1.6;
+        ball.vy = -1.2;
+        ball.rotation = 0;
+        ball.vRot = 0.03;
+        ball.trail = [];
+        ball.hitCooldown = 0;
+
+        menuOverlay.classList.add('hidden');
+        supportOverlay.classList.add('hidden');
+        adminOverlay.classList.add('hidden');
+        gameOverOverlay.classList.add('hidden');
+        obstacleLabel.classList.remove('show');
+
+        gameState = 'PLAYING';
+        showRegionBanner(startStad);
+      }
+
+      function endGame(reason) {
+        if (gameState !== 'PLAYING') return;
+        gameState = 'GAMEOVER';
+        screenShake = 14;
+        sound.playGameOver();
+
+        const prevBest = saveData.bestScore;
+        const newlyUnlocked = [];
+
+        if (score > prevBest) {
+          saveData.bestScore = score;
+          persistSave();
+          if (!saveData.isSupporter && !saveData.unlockAllBoots) {
+            BOOTS.forEach(b => {
+              if (b.req > prevBest && b.req <= score) newlyUnlocked.push(b.name);
+            });
+          }
+        }
+
+        hudBest.textContent = saveData.bestScore;
+        endScore.textContent = score;
+        endBest.textContent = saveData.bestScore;
+        endStage.textContent = STADIUMS[currentRegionIndex].shortName;
+        gameOverReason.textContent = reason;
+
+        if (newlyUnlocked.length > 0) {
+          unlockNotice.textContent = `🎉 Yeni Krampon Açıldı: ${newlyUnlocked.join(', ')}!`;
+          unlockNotice.classList.remove('hidden');
+        } else {
+          unlockNotice.classList.add('hidden');
+        }
+
+        gameOverOverlay.classList.remove('hidden');
+      }
+
+      function checkRegionProgression() {
+        // Her 10 puanda bir sonraki stadyuma ilerle (10. stadyumdan sonra döngüye girer)
+        const steps = Math.floor(score / 10);
+        const targetIdx = (saveData.selectedStadiumIndex + steps) % STADIUMS.length;
+
+        if (targetIdx !== currentRegionIndex) {
+          currentRegionIndex = targetIdx;
+          const stad = STADIUMS[currentRegionIndex];
+          hudStage.textContent = stad.shortName;
+          showRegionBanner(stad);
+          sound.playStageUp();
+          spawnBurst(ball.x, ball.y, ['#38bdf8', '#facc15', '#ffffff'], 28);
+        }
+      }
+
+      function updatePhysics() {
+        animTime += 0.016;
+        if (screenShake > 0) screenShake *= 0.86;
+        if (screenShake < 0.2) screenShake = 0;
+
+        const stad = STADIUMS[currentRegionIndex];
+
+        // Hava parçacıkları güncelleme
+        weatherParticles.forEach(p => {
+          if (stad.weather === 'rain') {
+            p.x -= 2.2;
+            p.y += 9.5;
+          } else if (stad.weather === 'embers' || stad.weather === 'flares') {
+            p.x += Math.sin(animTime * 2 + p.phase) * 0.9;
+            p.y -= p.vy * 0.9;
+          } else if (stad.weather === 'sand') {
+            p.x += 3.2;
+            p.y += Math.sin(animTime * 3 + p.phase) * 0.7;
+          } else {
+            p.x += p.vx;
+            p.y += p.vy * 0.75;
+          }
+
+          if (p.y > groundY) { p.y = 0; p.x = Math.random() * width; }
+          if (p.y < 0) { p.y = groundY; p.x = Math.random() * width; }
+          if (p.x > width) p.x = 0;
+          if (p.x < 0) p.x = width;
+        });
+
+        for (let i = impactParticles.length - 1; i >= 0; i--) {
+          const p = impactParticles[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.24;
+          p.alpha -= 0.03;
+          if (p.alpha <= 0) impactParticles.splice(i, 1);
+        }
+
+        for (let i = floatingTexts.length - 1; i >= 0; i--) {
+          const ft = floatingTexts[i];
+          ft.y += ft.vy;
+          ft.alpha -= 0.022;
+          if (ft.alpha <= 0) floatingTexts.splice(i, 1);
+        }
+
+        if (gameState !== 'PLAYING') return;
+
+        const prevBootX = boot.x;
+        const prevBootY = boot.y;
+        boot.x += (boot.targetX - boot.x) * 0.34;
+        boot.y += (boot.targetY - boot.y) * 0.34;
+        boot.vx = boot.x - prevBootX;
+        boot.vy = boot.y - prevBootY;
+
+        let voleOffsetY = 0;
+        let voleAngle = 0;
+        if (boot.kickTimer > 0) {
+          const progress = 1 - (boot.kickTimer / boot.kickDuration);
+          const swing = Math.sin(progress * Math.PI);
+          voleOffsetY = -swing * 26;
+          voleAngle = -swing * 0.38;
+          boot.kickTimer--;
+        }
+        if (boot.shockwave > 0) {
+          boot.shockwave -= 0.07;
+          if (boot.shockwave < 0) boot.shockwave = 0;
+        }
+
+        const targetAngle = Math.max(-0.35, Math.min(0.35, boot.vx * 0.018)) + voleAngle;
+        boot.angle += (targetAngle - boot.angle) * 0.28;
+
+        const effectiveBootY = boot.y + voleOffsetY;
+
+        if (ball.hitCooldown > 0) ball.hitCooldown--;
+
+        // Yumuşak Top Fiziği (~0.24 yerçekimi, ~9.5 max düşüş hızı)
+        ball.vy += stad.gravity * saveData.gravityMult;
+        ball.vy = Math.min(9.5, ball.vy);
+        ball.vx *= stad.dragX;
+        ball.x += ball.vx;
+        ball.y += ball.vy;
+        ball.rotation += ball.vRot;
+        ball.vRot *= 0.988;
+
+        ball.trail.push({ x: ball.x, y: ball.y });
+        if (ball.trail.length > 10) ball.trail.shift();
+
+        // Yan duvarlardan sekme
+        if (ball.x - ball.radius < 0) {
+          ball.x = ball.radius;
+          ball.vx = Math.abs(ball.vx) * 0.78;
+          ball.vRot = -ball.vRot;
+        } else if (ball.x + ball.radius > width) {
+          ball.x = width - ball.radius;
+          ball.vx = -Math.abs(ball.vx) * 0.78;
+          ball.vRot = -ball.vRot;
+        }
+
+        // Geniş & Affedici Krampon Çarpışma Alanı
+        const halfW = boot.width * 0.64;
+        const halfH = boot.height * 0.66;
+        const closestX = Math.max(boot.x - halfW, Math.min(ball.x, boot.x + halfW));
+        const closestY = Math.max(effectiveBootY - halfH, Math.min(ball.y, effectiveBootY + halfH));
+
+        const dx = ball.x - closestX;
+        const dy = ball.y - closestY;
+
+        if (dx * dx + dy * dy <= ball.radius * ball.radius && ball.hitCooldown === 0 && ball.vy >= -2.5) {
+          ball.hitCooldown = 10;
+
+          const isVoleHit = boot.kickTimer > 0;
+          const hitOffset = (ball.x - boot.x) / halfW;
+
+          const baseLift = (isVoleHit ? -12.0 : -9.8) * saveData.kickMult;
+          const upwardBoost = Math.min(1.8, Math.max(0, -boot.vy * 0.18));
+          ball.vy = baseLift - upwardBoost;
+          ball.y = effectiveBootY - halfH - ball.radius - 1;
+
+          ball.vx = hitOffset * 4.0 + boot.vx * 0.24;
+          ball.vx = Math.max(-6.8, Math.min(6.8, ball.vx));
+          ball.vRot = ball.vx * 0.022;
+
+          const multiplier = saveData.isSupporter ? 2 : 1;
+          const pointsEarned = (isVoleHit ? 2 : 1) * multiplier;
+          score += pointsEarned;
+          hudScore.textContent = score;
+
+          sound.playKick(isVoleHit);
+
+          if (isVoleHit) {
+            screenShake = 6;
+            addFloatingText(ball.x, ball.y - 24, `⚡ VOLE! +${pointsEarned}`, '#facc15', 22);
+            spawnBurst(closestX, closestY, ['#facc15', '#38bdf8', '#ffffff'], 16);
+          } else {
+            addFloatingText(ball.x, ball.y - 20, `+${pointsEarned}`, saveData.isSupporter ? '#fde047' : '#38bdf8', 18);
+            spawnBurst(closestX, closestY, saveData.isSupporter ? ['#facc15', '#ffffff'] : ['#38bdf8', '#ffffff'], 9);
+          }
+
+          checkRegionProgression();
+
+          if (score >= nextObstacleScore) {
+            spawnObstacle();
+            nextObstacleScore = score + Math.max(4, 8 - Math.floor(score / 18));
+          }
+        }
+
+        // Engeller
+        for (let i = obstacles.length - 1; i >= 0; i--) {
+          const obs = obstacles[i];
+          obs.x += obs.vx;
+          if (obs.type === 'hurdle') {
+            obs.bobPhase += 0.038;
+            obs.y = obs.baseY + Math.sin(obs.bobPhase) * 22;
+          }
+
+          const obsClosestX = Math.max(obs.x, Math.min(ball.x, obs.x + obs.w));
+          const obsClosestY = Math.max(obs.y, Math.min(ball.y, obs.y + obs.h));
+          const odx = ball.x - obsClosestX;
+          const ody = ball.y - obsClosestY;
+
+          if (odx * odx + ody * ody < (ball.radius * 0.88) ** 2) {
+            if (saveData.godMode) {
+              ball.vy = -10.5;
+              spawnBurst(ball.x, ball.y, ['#38bdf8', '#facc15'], 12);
+              obstacles.splice(i, 1);
+              continue;
+            }
+            spawnBurst(ball.x, ball.y, ['#f43f5e', '#facc15', '#ffffff'], 30);
+            const labelMap = {
+              cone: 'Top antrenman konisine çarptı!',
+              barrier: 'Top bariyere takıldı!',
+              hurdle: 'Top havadaki engele çarptı!'
+            };
+            endGame(labelMap[obs.type] || 'Top engele çarptı!');
+            return;
+          }
+
+          if ((obs.vx > 0 && obs.x > width + 110) || (obs.vx < 0 && obs.x < -120)) {
+            obstacles.splice(i, 1);
+          }
+        }
+
+        // Zemin Kontrolü
+        if (ball.y + ball.radius >= groundY) {
+          if (saveData.godMode) {
+            ball.y = groundY - ball.radius - 2;
+            ball.vy = -10.5;
+            sound.playKick(false);
+            spawnBurst(ball.x, groundY, ['#38bdf8', '#facc15'], 12);
+            return;
+          }
+          ball.y = groundY - ball.radius;
+          spawnBurst(ball.x, groundY, ['#4ade80', '#ffffff'], 20);
+          endGame('Top yere düştü!');
+        }
+      }
+
+      // =========================================================
+      // 10. 10 STADYUM ATMOSFERİ, KRAMPON VE TOP ÇİZİMİ
+      // =========================================================
+      function drawStadiumBackground(stad, club) {
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, groundY);
+        skyGrad.addColorStop(0, stad.skyTop);
+        skyGrad.addColorStop(1, stad.skyBottom);
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(0, 0, width, groundY);
+
+        // 01. Boğaz Arena (Projektörler & Kulüp Tribün Pankartı)
+        if (stad.id === 'bogaz') {
+          ctx.save();
+          const bL = ctx.createLinearGradient(0, 0, width * 0.5, groundY);
+          bL.addColorStop(0, 'rgba(255,255,255,0.16)');
+          bL.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.fillStyle = bL;
+          ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(width * 0.55, groundY); ctx.lineTo(0, groundY); ctx.fill();
+
+          const bR = ctx.createLinearGradient(width, 0, width * 0.5, groundY);
+          bR.addColorStop(0, 'rgba(255,255,255,0.16)');
+          bR.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.fillStyle = bR;
+          ctx.beginPath(); ctx.moveTo(width, 0); ctx.lineTo(width * 0.45, groundY); ctx.lineTo(width, groundY); ctx.fill();
+          ctx.restore();
+        }
+
+        // 02. Kızıl Çöl Stadyumu
+        if (stad.id === 'desert') {
+          ctx.fillStyle = 'rgba(253, 224, 71, 0.35)';
+          ctx.beginPath(); ctx.arc(width * 0.78, groundY * 0.3, 54, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#9a3412';
+          ctx.beginPath(); ctx.moveTo(0, groundY); ctx.quadraticCurveTo(width * 0.3, groundY - 95, width * 0.65, groundY); ctx.fill();
+          ctx.fillStyle = '#7c2d12';
+          ctx.beginPath(); ctx.moveTo(width * 0.35, groundY); ctx.quadraticCurveTo(width * 0.75, groundY - 115, width, groundY - 15); ctx.lineTo(width, groundY); ctx.fill();
+          ctx.fillStyle = 'rgba(253, 230, 138, 0.45)';
+          weatherParticles.forEach(p => { ctx.beginPath(); ctx.arc(p.x, p.y, p.size * 0.85, 0, Math.PI * 2); ctx.fill(); });
+        }
+
+        // 03. Tropikal Okyanus Sahası (Palmiye silüetleri & okyanus)
+        if (stad.id === 'tropical') {
+          ctx.fillStyle = '#fef08a';
+          ctx.beginPath(); ctx.arc(width * 0.2, groundY * 0.24, 44, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#0284c7';
+          ctx.fillRect(0, groundY - 56, width, 56);
+          // Palmiye silüetleri
+          [width * 0.1, width * 0.9].forEach((px, idx) => {
+            ctx.save();
+            ctx.translate(px, groundY - 52);
+            ctx.fillStyle = '#064e3b';
+            ctx.fillRect(-5, -85, 10, 85);
+            for (let a = -2.2; a <= 0.8; a += 0.6) {
+              ctx.beginPath();
+              ctx.ellipse(Math.cos(a) * 28, -85 + Math.sin(a) * 16, 30, 7, a, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.restore();
+          });
+        }
+
+        // 04. Kuzey Buzul Arenası (Karlı dağlar & kar yağışı)
+        if (stad.id === 'ice') {
+          ctx.fillStyle = 'rgba(186, 230, 253, 0.22)';
+          ctx.beginPath();
+          ctx.moveTo(0, groundY); ctx.lineTo(width * 0.22, groundY - 140); ctx.lineTo(width * 0.48, groundY);
+          ctx.moveTo(width * 0.42, groundY); ctx.lineTo(width * 0.72, groundY - 165); ctx.lineTo(width, groundY);
+          ctx.fill();
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+          weatherParticles.forEach(p => { ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill(); });
+        }
+
+        // 05. Derbi Ateşi Stadyumu (Tribün meşaleleri & kıvılcımlar)
+        if (stad.id === 'derby') {
+          [0.12, 0.35, 0.65, 0.88].forEach((rx, idx) => {
+            const fx = width * rx;
+            const fy = groundY - 78;
+            const flareGrad = ctx.createRadialGradient(fx, fy, 4, fx, fy - 35, 85);
+            flareGrad.addColorStop(0, 'rgba(254, 240, 138, 0.75)');
+            flareGrad.addColorStop(0.4, 'rgba(244, 63, 94, 0.35)');
+            flareGrad.addColorStop(1, 'rgba(244, 63, 94, 0)');
+            ctx.fillStyle = flareGrad;
+            ctx.beginPath(); ctx.arc(fx, fy - 20, 85, 0, Math.PI * 2); ctx.fill();
+          });
+          ctx.fillStyle = 'rgba(251, 146, 60, 0.82)';
+          weatherParticles.forEach(p => { ctx.beginPath(); ctx.arc(p.x, p.y, p.size * 0.8, 0, Math.PI * 2); ctx.fill(); });
+        }
+
+        // 06. Şampiyonlar Yıldız Arenası (Altın yıldız kemeri)
+        if (stad.id === 'champions') {
+          ctx.save();
+          ctx.translate(width * 0.5, groundY * 0.34);
+          ctx.rotate(animTime * 0.15);
+          for (let i = 0; i < 8; i++) {
+            const ang = (i * Math.PI * 2) / 8;
+            const sx = Math.cos(ang) * 95;
+            const sy = Math.sin(ang) * 95;
+            ctx.fillStyle = 'rgba(250, 204, 21, 0.45)';
+            ctx.beginPath(); ctx.arc(sx, sy, 6, 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.restore();
+          stars.forEach(s => {
+            const tw = 0.35 + Math.sin(animTime * 3 + s.phase) * 0.45;
+            ctx.fillStyle = `rgba(254, 240, 138, ${Math.max(0.15, tw)})`;
+            ctx.beginPath(); ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2); ctx.fill();
+          });
+        }
+
+        // 07. Yağmurlu Londra Park (Yağmur çizgileri)
+        if (stad.id === 'london') {
+          ctx.strokeStyle = 'rgba(186, 230, 253, 0.45)';
+          ctx.lineWidth = 1.5;
+          weatherParticles.forEach(p => {
+            ctx.beginPath();
+            ctx.moveTo(p.x, p.y);
+            ctx.lineTo(p.x - 4, p.y + 14);
+            ctx.stroke();
+          });
+        }
+
+        // 08. Neon Siber Arena (Perspektif neon cyan/magenta saha ızgarası)
+        if (stad.id === 'cyber') {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(217, 70, 239, 0.32)';
+          ctx.lineWidth = 1.5;
+          const horizonY = groundY - 95;
+          for (let i = 0; i <= 10; i++) {
+            const xTop = (width / 10) * i;
+            const xBot = width * 0.5 + (xTop - width * 0.5) * 1.8;
+            ctx.beginPath(); ctx.moveTo(xTop, horizonY); ctx.lineTo(xBot, groundY); ctx.stroke();
+          }
+          for (let y = horizonY; y <= groundY; y += 22) {
+            ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        // 09. Volkanik Krater Sahası (Lav çatlakları & yükselen korlar)
+        if (stad.id === 'volcano') {
+          ctx.fillStyle = '#1c1917';
+          ctx.beginPath();
+          ctx.moveTo(0, groundY); ctx.lineTo(width * 0.25, groundY - 125); ctx.lineTo(width * 0.32, groundY - 110); ctx.lineTo(width * 0.55, groundY);
+          ctx.moveTo(width * 0.5, groundY); ctx.lineTo(width * 0.78, groundY - 140); ctx.lineTo(width, groundY);
+          ctx.fill();
+          ctx.fillStyle = 'rgba(249, 115, 22, 0.85)';
+          weatherParticles.forEach(p => { ctx.beginPath(); ctx.arc(p.x, p.y, p.size * 0.9, 0, Math.PI * 2); ctx.fill(); });
+        }
+
+        // 10. Galaksi Uzay Stadyumu (Yıldızlar & gezegen halkası)
+        if (stad.id === 'galaxy') {
+          stars.forEach(s => {
+            const tw = 0.4 + Math.sin(animTime * 3 + s.phase) * 0.55;
+            ctx.fillStyle = `rgba(255, 255, 255, ${Math.max(0.15, tw)})`;
+            ctx.beginPath(); ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2); ctx.fill();
+          });
+          ctx.save();
+          ctx.translate(width * 0.8, groundY * 0.26);
+          ctx.fillStyle = '#4f46e5';
+          ctx.beginPath(); ctx.arc(0, 0, 36, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.65)';
+          ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.ellipse(0, 0, 62, 14, -0.25, 0, Math.PI * 2); ctx.stroke();
+          ctx.restore();
+        }
+
+        // Tribün & Kulüp Pankartı (Tüm stadyumlarda ortak saha kenarı kimliği)
+        ctx.fillStyle = 'rgba(6, 13, 23, 0.65)';
+        ctx.fillRect(0, groundY - 46, width, 46);
+        ctx.fillStyle = club.primary;
+        ctx.fillRect(0, groundY - 24, width, 12);
+        ctx.fillStyle = club.secondary;
+        ctx.fillRect(0, groundY - 12, width, 12);
+
+        ctx.fillStyle = 'rgba(255,255,255,0.32)';
+        ctx.font = '900 15px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`★ ${club.name.toUpperCase()} • ${stad.name.toUpperCase()} ★`, width * 0.5, groundY - 30);
+
+        // Zemin
+        const pitchGrad = ctx.createLinearGradient(0, groundY, 0, height);
+        pitchGrad.addColorStop(0, stad.pitchTop);
+        pitchGrad.addColorStop(1, stad.pitchBottom);
+        ctx.fillStyle = pitchGrad;
+        ctx.fillRect(0, groundY, width, height - groundY);
+
+        ctx.strokeStyle = stad.lineColor;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(0, groundY);
+        ctx.lineTo(width, groundY);
+        ctx.stroke();
+      }
+
+      function drawObstacles() {
+        obstacles.forEach(obs => {
+          ctx.save();
+          if (obs.type === 'cone') {
+            const cx = obs.x + obs.w / 2;
+            ctx.fillStyle = '#ea580c';
+            ctx.beginPath();
+            ctx.moveTo(cx, obs.y);
+            ctx.lineTo(obs.x + obs.w - 4, obs.y + obs.h - 6);
+            ctx.lineTo(obs.x + 4, obs.y + obs.h - 6);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.moveTo(cx - 7, obs.y + obs.h * 0.36);
+            ctx.lineTo(cx + 7, obs.y + obs.h * 0.36);
+            ctx.lineTo(cx + 11, obs.y + obs.h * 0.56);
+            ctx.lineTo(cx - 11, obs.y + obs.h * 0.56);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = '#c2410c';
+            ctx.fillRect(obs.x, obs.y + obs.h - 7, obs.w, 7);
+          } else if (obs.type === 'barrier') {
+            ctx.strokeStyle = '#facc15';
+            ctx.lineWidth = 6;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(obs.x + 6, obs.y + obs.h);
+            ctx.lineTo(obs.x + 12, obs.y + 6);
+            ctx.lineTo(obs.x + obs.w - 12, obs.y + 6);
+            ctx.lineTo(obs.x + obs.w - 6, obs.y + obs.h);
+            ctx.stroke();
+
+            ctx.fillStyle = '#ef4444';
+            ctx.fillRect(obs.x + 14, obs.y + 3, 14, 6);
+            ctx.fillRect(obs.x + obs.w - 28, obs.y + 3, 14, 6);
+          } else {
+            ctx.fillStyle = '#1e293b';
+            ctx.strokeStyle = '#f43f5e';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.roundRect(obs.x, obs.y, obs.w, obs.h, 10);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#f43f5e';
+            ctx.font = '800 11px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('ENGEL', obs.x + obs.w / 2, obs.y + 21);
+          }
+          ctx.restore();
+        });
+      }
+
+      function drawBoot() {
+        const selectedBoot = BOOTS.find(b => b.id === saveData.selectedBoot) || BOOTS[0];
+        const customBootUrl = saveData.customBootEmblems[selectedBoot.id];
+
+        let voleOffsetY = 0;
+        if (boot.kickTimer > 0) {
+          const progress = 1 - (boot.kickTimer / boot.kickDuration);
+          voleOffsetY = -Math.sin(progress * Math.PI) * 26;
+        }
+        const drawY = boot.y + voleOffsetY;
+
+        if (boot.shockwave > 0) {
+          ctx.save();
+          const r = (1 - boot.shockwave) * 95 + 25;
+          ctx.strokeStyle = `rgba(56, 189, 248, ${boot.shockwave * 0.85})`;
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.arc(boot.x, drawY, r, Math.PI * 1.1, Math.PI * 1.9);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        ctx.save();
+        ctx.translate(boot.x, drawY);
+        ctx.rotate(boot.angle);
+
+        const w = boot.width;
+        const h = boot.height;
+        const ox = -w * 0.5;
+        const oy = -h * 0.5;
+
+        if (saveData.isSupporter) {
+          const pulse = 0.35 + Math.sin(animTime * 5) * 0.15;
+          ctx.fillStyle = `rgba(250, 204, 21, ${pulse})`;
+          ctx.beginPath();
+          ctx.ellipse(0, 4, w * 0.58, h * 0.65, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.fillStyle = 'rgba(0,0,0,0.34)';
+        ctx.beginPath();
+        ctx.ellipse(0, h * 0.58, w * 0.44, 7, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = selectedBoot.studs;
+        [0.14, 0.36, 0.64, 0.86].forEach(ratio => {
+          ctx.fillRect(ox + w * ratio - 3, oy + h * 0.84, 6, 8);
+        });
+
+        ctx.fillStyle = selectedBoot.sole;
+        ctx.beginPath();
+        ctx.roundRect(ox + w * 0.06, oy + h * 0.74, w * 0.88, h * 0.14, 4);
+        ctx.fill();
+
+        ctx.fillStyle = selectedBoot.main;
+        ctx.strokeStyle = saveData.isSupporter ? '#facc15' : 'rgba(255,255,255,0.38)';
+        ctx.lineWidth = saveData.isSupporter ? 2 : 1.5;
+        ctx.beginPath();
+        ctx.moveTo(ox + w * 0.08, oy + h * 0.75);
+        ctx.lineTo(ox + w * 0.12, oy + h * 0.15);
+        ctx.quadraticCurveTo(ox + w * 0.25, oy + h * 0.24, ox + w * 0.38, oy + h * 0.16);
+        ctx.lineTo(ox + w * 0.55, oy + h * 0.34);
+        ctx.quadraticCurveTo(ox + w * 0.85, oy + h * 0.36, ox + w * 0.96, oy + h * 0.62);
+        ctx.quadraticCurveTo(ox + w * 0.98, oy + h * 0.75, ox + w * 0.92, oy + h * 0.75);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = selectedBoot.stripe;
+        ctx.beginPath();
+        ctx.moveTo(ox + w * 0.22, oy + h * 0.66);
+        ctx.quadraticCurveTo(ox + w * 0.48, oy + h * 0.42, ox + w * 0.78, oy + h * 0.54);
+        ctx.lineTo(ox + w * 0.68, oy + h * 0.70);
+        ctx.quadraticCurveTo(ox + w * 0.45, oy + h * 0.62, ox + w * 0.26, oy + h * 0.72);
+        ctx.closePath();
+        ctx.fill();
+
+        drawEmblemOnCanvas(
+          ctx,
+          ox + w * 0.48,
+          oy + h * 0.52,
+          h * 0.25,
+          selectedBoot.emblemType,
+          selectedBoot.main,
+          selectedBoot.stripe,
+          customBootUrl
+        );
+
+        ctx.restore();
+      }
+
+      function drawBall() {
+        const club = CLUBS.find(c => c.id === saveData.selectedClub) || CLUBS[0];
+        const customClubUrl = saveData.customClubEmblems[club.id];
+
+        const heightAboveGround = Math.max(0, groundY - (ball.y + ball.radius));
+        const shadowScale = Math.max(0.25, 1 - heightAboveGround / 480);
+        ctx.fillStyle = `rgba(0, 0, 0, ${0.42 * shadowScale})`;
+        ctx.beginPath();
+        ctx.ellipse(ball.x, groundY + 4, ball.radius * 1.1 * shadowScale, 7 * shadowScale, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        for (let i = 0; i < ball.trail.length; i++) {
+          const t = ball.trail[i];
+          const ratio = (i + 1) / ball.trail.length;
+          ctx.fillStyle = saveData.isSupporter
+            ? `rgba(250, 204, 21, ${ratio * 0.16})`
+            : `rgba(56, 189, 248, ${ratio * 0.14})`;
+          ctx.beginPath();
+          ctx.arc(t.x, t.y, ball.radius * ratio * 0.85, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.save();
+        ctx.translate(ball.x, ball.y);
+        ctx.rotate(ball.rotation);
+
+        ctx.beginPath();
+        ctx.arc(0, 0, ball.radius, 0, Math.PI * 2);
+        ctx.clip();
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(-ball.radius, -ball.radius, ball.radius * 2, ball.radius * 2);
+
+        for (let i = 0; i < 5; i++) {
+          const ang = (i * Math.PI * 2) / 5;
+          const px = Math.cos(ang) * ball.radius * 0.82;
+          const py = Math.sin(ang) * ball.radius * 0.82;
+          ctx.fillStyle = i % 2 === 0 ? club.primary : club.secondary;
+          ctx.beginPath();
+          ctx.arc(px, py, ball.radius * 0.32, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        drawEmblemOnCanvas(
+          ctx,
+          0,
+          0,
+          ball.radius * 0.46,
+          club.emblemType,
+          club.primary,
+          club.secondary,
+          customClubUrl
+        );
+
+        const shade = ctx.createRadialGradient(
+          -ball.radius * 0.35,
+          -ball.radius * 0.35,
+          ball.radius * 0.1,
+          0,
+          0,
+          ball.radius
+        );
+        shade.addColorStop(0, 'rgba(255,255,255,0.42)');
+        shade.addColorStop(0.65, 'rgba(255,255,255,0)');
+        shade.addColorStop(1, 'rgba(0,0,0,0.45)');
+        ctx.fillStyle = shade;
+        ctx.fillRect(-ball.radius, -ball.radius, ball.radius * 2, ball.radius * 2);
+
+        ctx.restore();
+
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.72)';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      function drawEffects() {
+        impactParticles.forEach(p => {
+          ctx.globalAlpha = Math.max(0, p.alpha);
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        ctx.globalAlpha = 1;
+
+        floatingTexts.forEach(ft => {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, ft.alpha);
+          ctx.font = `900 ${ft.size}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#040b16';
+          ctx.fillText(ft.text, ft.x + 2, ft.y + 2);
+          ctx.fillStyle = ft.color;
+          ctx.fillText(ft.text, ft.x, ft.y);
+          ctx.restore();
+        });
+      }
+
+      function renderLoop() {
+        updatePhysics();
+
+        ctx.save();
+        if (screenShake > 0) {
+          ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
+        }
+
+        const stad = STADIUMS[currentRegionIndex] || STADIUMS[0];
+        const club = CLUBS.find(c => c.id === saveData.selectedClub) || CLUBS[0];
+
+        drawStadiumBackground(stad, club);
+        drawObstacles();
+        drawBoot();
+        drawBall();
+        drawEffects();
+
+        ctx.restore();
+        requestAnimationFrame(renderLoop);
+      }
+
+      // =========================================================
+      // 11. BUTON OLAYLARI VE BAŞLATMA
+      // =========================================================
+      btnSound.addEventListener('click', () => {
+        sound.muted = !sound.muted;
+        btnSound.textContent = sound.muted ? '🔇 Ses' : '🔊 Ses';
+      });
+
+      btnOpenMenu.addEventListener('click', () => {
+        gameState = 'MENU';
+        renderMenuSelections();
+        gameOverOverlay.classList.add('hidden');
+        supportOverlay.classList.add('hidden');
+        adminOverlay.classList.add('hidden');
+        menuOverlay.classList.remove('hidden');
+      });
+
+      btnStartGame.addEventListener('click', startNewGame);
+      btnRestart.addEventListener('click', startNewGame);
+
+      btnBackMenu.addEventListener('click', () => {
+        gameState = 'MENU';
+        renderMenuSelections();
+        gameOverOverlay.classList.add('hidden');
+        menuOverlay.classList.remove('hidden');
+      });
+
+      window.onload = () => {
+        currentRegionIndex = saveData.selectedStadiumIndex || 0;
+        hudStage.textContent = STADIUMS[currentRegionIndex].shortName;
+        renderMenuSelections();
+        renderLoop();
+      };
+    })();
+  </script>
+</body>
+</html>
